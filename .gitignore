@@ -1,5 +1,5 @@
 # ones private build of Vivado
-build/
+hw/build/
 
 # Vivados logs and error messages
 *.jou
