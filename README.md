@@ -1,7 +1,7 @@
 # ORB322 – ORB on FPGA
 
-Implementation of ORB (Oriented FAST and Rotated BRIEF) on a **ZedBoard (Zynq-7000, xc7z020clg484-1)**.
-Software (C/C++ with OpenCV) is used as a reference model, and the hardware is written in VHDL using the program Vivado 2026.2.
+Implementation of ORB (Oriented FAST and Rotated BRIEF) on a **ZedBoard (Zynq-7000, chipname xc7z020clg484-1)**.
+Software with openCV is used as a reference model, and the hardware is written in VHDL using the program Vivado 2026.2.
 
 ---
 
@@ -10,11 +10,14 @@ Software (C/C++ with OpenCV) is used as a reference model, and the hardware is w
 ```
 ORB322/
 ├── README.md
-├── assets/                    Test images
-├── sw/                        Software (C/C++, OpenCV) – reference models
+├── tools/                     E.g. ImageMosaicGenerator 
+├── .gitignore                 Keeps build/ and Vivado log files out of Git
+├── test/                      Tests that are relevant for the project
+└── assets/                    Test images
+    └── templates/             Test reference images
+├── sw/                        Software – reference models
 └── hw/                        Hardware (Vivado)
     ├── create_project.tcl     Creates the Vivado project from the files below
-    ├── .gitignore             Keeps build/ and Vivado log files out of Git
     ├── shared_sources/        VHDL design files (.vhd)
     ├── shared_sims/           Testbenches and test data (.vhd, .txt)
     ├── shared_constraints/    Pin and timing constraints (.xdc)
