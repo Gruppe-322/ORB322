@@ -1,4 +1,3 @@
-#include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <map>
@@ -15,11 +14,9 @@
 using namespace cv;
 using namespace std;
 
-const int DISTANCE_CUTOFF = 30;
-
 Ptr<FeatureDetector> detector = ORB::create(50000);
 Ptr<DescriptorExtractor> extractor = ORB::create();
-Ptr<BFMatcher> matcher = BFMatcher::create(NORM_HAMMING, true);
+Ptr<DescriptorMatcher> matcher = BFMatcher::create(NORM_HAMMING);
 
 Mat load_unicode_grayscale(const wchar_t *path)
 {
@@ -46,7 +43,8 @@ const map<string, Mat> templates = {
     {"lundø.png", load_unicode_grayscale(L"assets/templates/lund\u00F8.png")},
     {"testcenter.png", load_unicode_grayscale(L"assets/templates/testcenter.png")},
     {"random.png", load_unicode_grayscale(L"assets/templates/random.png")},
-    {"sort.png", load_unicode_grayscale(L"assets/templates/Mariager Fjord.png")}};
+    {"sort.png", load_unicode_grayscale(L"assets/templates/Mariager Fjord.png")}
+};
 
 tuple<vector<KeyPoint>, Mat> KeyPoint_descriptors(const Mat &image)
 {
@@ -59,8 +57,8 @@ tuple<vector<KeyPoint>, Mat> KeyPoint_descriptors(const Mat &image)
     return make_tuple(move(image_keypoints), move(image_descriptors));
 };
 
-int main()
-try
+
+int main() try
 {
     Mat sateliteImage = imread("assets/Nordjyland.png", IMREAD_GRAYSCALE);
     if (sateliteImage.empty())
@@ -112,22 +110,46 @@ try
             continue;
         }
 
+
+
+        vector<vector<DMatch>> matches12, matches21;
+        matcher->knnMatch(image_descriptors, temp_descriptors, matches12, 2);
+        matcher->knnMatch(temp_descriptors, image_descriptors, matches21, 2);
+
+        const float ratio = 0.75f;
+        vector<DMatch> good_matches1, good_matches2;
+
+        for (const vector<DMatch> &matches : matches12)
+        {
+            if (matches.size() >= 2 && matches[0].distance < ratio * matches[1].distance)
+                good_matches1.push_back(matches[0]);
+        }
+
+        for (const vector<DMatch> &matches : matches21)
+        {
+            if (matches.size() >= 2 && matches[0].distance < ratio * matches[1].distance)
+                good_matches2.push_back(matches[0]);
+        }
+
         vector<DMatch> better_matches;
-        matcher->match(image_descriptors, temp_descriptors, better_matches);
+        for (const DMatch &match1 : good_matches1)
+        {
+            for (const DMatch &match2 : good_matches2)
+            {
+                if (match1.queryIdx == match2.trainIdx && match2.queryIdx == match1.trainIdx)
+                {
+                    better_matches.push_back(DMatch(match1.queryIdx, match1.trainIdx, match1.distance));
+                    break;
+                }
+            }
+        }
 
         vector<Point2f> cords;
         for (const DMatch &match : better_matches)
         {
-            if (match.distance <= DISTANCE_CUTOFF)
-            {
-                cords.push_back(image_keypoints[match.queryIdx].pt);
-                // if (entry.first == "Egholm.png")
-                // {
-                    // cout << entry.first << ' '
-                        //  << image_keypoints[match.queryIdx].pt.x << ' '
-                        //  << image_keypoints[match.queryIdx].pt.y << ' '
-                        //  << match.distance << endl;
-                // }
+            cords.push_back(image_keypoints[match.queryIdx].pt);
+            if (entry.first == "Egholm.png"){
+                cout << entry.first << ' ' << image_keypoints[match.queryIdx].pt.x << ' ' << image_keypoints[match.queryIdx].pt.y << endl; 
             }
         }
 
@@ -143,15 +165,13 @@ try
                 mean_distance += norm(point - center);
             mean_distance /= cords.size();
 
-            double pooled_variance = 0.0;
+            double squared_deviation = 0.0;
             for (const Point2f &point : cords)
             {
-                const Point2f deviation = point - center;
-                pooled_variance += deviation.x * deviation.x + deviation.y * deviation.y;
+                const double deviation = norm(point - center) - mean_distance;
+                squared_deviation += deviation * deviation;
             }
-            if (cords.size() > 1)
-                pooled_variance /= 2.0 * (cords.size() - 1);
-            const double distance_limit = mean_distance + 2.0 * sqrt(pooled_variance);
+            const double distance_limit = mean_distance + 2.0 * sqrt(squared_deviation / cords.size());
 
             vector<Point2f> inlier_points;
             for (const Point2f &point : cords)
