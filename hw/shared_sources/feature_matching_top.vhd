@@ -35,18 +35,11 @@ architecture rtl of feature_matching_top is
     signal scan_address : unsigned(9 downto 0) := (others => '0');
     signal read_address : unsigned(9 downto 0) := (others => '0');
     signal read_valid : std_logic := '0';
+    signal best_update_enable : std_logic;
     signal scan_done_reg : std_logic := '0';
     constant query_descriptor : std_logic_vector(255 downto 0) :=
         "1111010000100000111110000100010001011110011010110101001101001000011100111010011100100101000110000101001011010101010011000001001000111011110101000110000000111000001110000011011110111000010100100101101110001110000100010111110111100001101000110100011010100010";
     subtype hamming_count_t is unsigned(8 downto 0);
-    signal best_distance0_reg : hamming_count_t := (others => '1');
-    signal best_index0_reg : unsigned(9 downto 0) := (others => '0');
-    signal best_distance1_reg : hamming_count_t := (others => '1');
-    signal best_index1_reg : unsigned(9 downto 0) := (others => '0');
-    signal best_distance2_reg : hamming_count_t := (others => '1');
-    signal best_index2_reg : unsigned(9 downto 0) := (others => '0');
-    signal best_distance3_reg : hamming_count_t := (others => '1');
-    signal best_index3_reg : unsigned(9 downto 0) := (others => '0');
     signal current_distance0 : hamming_count_t;
     signal current_distance1 : hamming_count_t;
     signal current_distance2 : hamming_count_t;
@@ -124,44 +117,57 @@ begin
             distance => current_distance3
         );
 
+    best_update_enable <= '1' when read_valid = '1' and scan_state /= FINISHED else '0';
+
+    best_unit0 : entity work.best_distance_unit
+        port map (
+            clk => clk,
+            enable => best_update_enable,
+            distance_in => current_distance0,
+            index_in => read_address,
+            best_distance => best_distance0,
+            best_index => best_index0
+        );
+
+    best_unit1 : entity work.best_distance_unit
+        port map (
+            clk => clk,
+            enable => best_update_enable,
+            distance_in => current_distance1,
+            index_in => read_address,
+            best_distance => best_distance1,
+            best_index => best_index1
+        );
+
+    best_unit2 : entity work.best_distance_unit
+        port map (
+            clk => clk,
+            enable => best_update_enable,
+            distance_in => current_distance2,
+            index_in => read_address,
+            best_distance => best_distance2,
+            best_index => best_index2
+        );
+
+    best_unit3 : entity work.best_distance_unit
+        port map (
+            clk => clk,
+            enable => best_update_enable,
+            distance_in => current_distance3,
+            index_in => read_address,
+            best_distance => best_distance3,
+            best_index => best_index3
+        );
+
     nonzero_flags(0) <= has_one(descriptor0);
     nonzero_flags(1) <= has_one(descriptor1);
     nonzero_flags(2) <= has_one(descriptor2);
     nonzero_flags(3) <= has_one(descriptor3);
 
     scan_done <= scan_done_reg;
-    best_distance0 <= std_logic_vector(best_distance0_reg);
-    best_index0 <= std_logic_vector(best_index0_reg);
-    best_distance1 <= std_logic_vector(best_distance1_reg);
-    best_index1 <= std_logic_vector(best_index1_reg);
-    best_distance2 <= std_logic_vector(best_distance2_reg);
-    best_index2 <= std_logic_vector(best_index2_reg);
-    best_distance3 <= std_logic_vector(best_distance3_reg);
-    best_index3 <= std_logic_vector(best_index3_reg);
-
-    scan_process : process(clk, rst)
+    scan_process : process(clk)
     begin
         if rising_edge(clk) then
-            -- The ROM data corresponds to the address captured one clock earlier.
-            if read_valid = '1' and scan_state /= FINISHED then
-                if current_distance0 < best_distance0_reg then
-                    best_distance0_reg <= current_distance0;
-                    best_index0_reg <= read_address;
-                end if;
-                if current_distance1 < best_distance1_reg then
-                    best_distance1_reg <= current_distance1;
-                    best_index1_reg <= read_address;
-                end if;
-                if current_distance2 < best_distance2_reg then
-                    best_distance2_reg <= current_distance2;
-                    best_index2_reg <= read_address;
-                end if;
-                if current_distance3 < best_distance3_reg then
-                    best_distance3_reg <= current_distance3;
-                    best_index3_reg <= read_address;
-                end if;
-            end if;
-
             case scan_state is
                 when SCANNING =>
                     read_address <= scan_address;
