@@ -27,20 +27,6 @@ end entity best_template_selector;
 
 architecture rtl of best_template_selector is
 
-    type distance_array_t is array (0 to 3) of unsigned(8 downto 0);
-    type index_array_t is array (0 to 3) of std_logic_vector(9 downto 0);
-
-    function min_index(distances : distance_array_t) return natural is
-        variable result_index : natural := distances'low;
-    begin
-        for i in distances'range loop
-            if distances(i) < distances(result_index) then
-                result_index := i;
-            end if;
-        end loop;
-        return result_index;
-    end function;
-
 begin
 
     process(
@@ -49,24 +35,75 @@ begin
         best_index0, best_index1,
         best_index2, best_index3
     )
-        variable distances : distance_array_t;
-        variable indices : index_array_t;
-        variable selected_template : natural range 0 to 3;
+
+        -- Temporary results from the first comparison level
+        variable distance01 : unsigned(8 downto 0);
+        variable distance23 : unsigned(8 downto 0);
+
+        variable index01 : std_logic_vector(9 downto 0);
+        variable index23 : std_logic_vector(9 downto 0);
+
+        variable template01 : std_logic_vector(1 downto 0);
+        variable template23 : std_logic_vector(1 downto 0);
+
     begin
-        distances(0) := unsigned(best_distance0);
-        distances(1) := unsigned(best_distance1);
-        distances(2) := unsigned(best_distance2);
-        distances(3) := unsigned(best_distance3);
 
-        indices(0) := best_index0;
-        indices(1) := best_index1;
-        indices(2) := best_index2;
-        indices(3) := best_index3;
+        ------------------------------------------------
+        -- First comparison: Template 0 against 1
+        ------------------------------------------------
 
-        selected_template := min_index(distances);
-        global_best_distance <= std_logic_vector(distances(selected_template));
-        global_best_index <= indices(selected_template);
-        global_best_template <= std_logic_vector(to_unsigned(selected_template, 2));
+        if unsigned(best_distance0) <= unsigned(best_distance1) then
+
+            distance01 := unsigned(best_distance0);
+            index01 := best_index0;
+            template01 := "00";
+
+        else
+
+            distance01 := unsigned(best_distance1);
+            index01 := best_index1;
+            template01 := "01";
+
+        end if;
+
+
+        ------------------------------------------------
+        -- Second comparison: Template 2 against 3
+        ------------------------------------------------
+
+        if unsigned(best_distance2) <= unsigned(best_distance3) then
+
+            distance23 := unsigned(best_distance2);
+            index23 := best_index2;
+            template23 := "10";
+
+        else
+
+            distance23 := unsigned(best_distance3);
+            index23 := best_index3;
+            template23 := "11";
+
+        end if;
+
+
+        ------------------------------------------------
+        -- Final comparison: Compare the two winners
+        ------------------------------------------------
+
+        if distance01 <= distance23 then
+
+            global_best_distance <= std_logic_vector(distance01);
+            global_best_index <= index01;
+            global_best_template <= template01;
+
+        else
+
+            global_best_distance <= std_logic_vector(distance23);
+            global_best_index <= index23;
+            global_best_template <= template23;
+
+        end if;
+
     end process;
 
 end architecture rtl;
