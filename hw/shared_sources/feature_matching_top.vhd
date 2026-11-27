@@ -17,7 +17,9 @@ entity feature_matching_top is
         best_distance2 : out std_logic_vector(8 downto 0);
         best_index2 : out std_logic_vector(9 downto 0);
         best_distance3 : out std_logic_vector(8 downto 0);
-        best_index3 : out std_logic_vector(9 downto 0)
+        best_index3 : out std_logic_vector(9 downto 0);
+        result_valid   : out std_logic;
+        query_index_out : out std_logic_vector(9 downto 0)
     );
 
 end entity feature_matching_top;
@@ -25,11 +27,16 @@ end entity feature_matching_top;
 
 architecture rtl of feature_matching_top is
 
-    -- Internal wires connecting the memories
+    -- Four template ROM outputs
     signal descriptor0 : std_logic_vector(255 downto 0);
     signal descriptor1 : std_logic_vector(255 downto 0);
     signal descriptor2 : std_logic_vector(255 downto 0);
     signal descriptor3 : std_logic_vector(255 downto 0);
+
+-- Query ROM output
+    signal query_descriptor : std_logic_vector(255 downto 0);  
+-- Address used to select a query descriptor
+    signal query_address : unsigned(9 downto 0) := (others => '0');
     
     type scan_state_t is (SCANNING, DRAINING, FINISHED);
     signal scan_state : scan_state_t := SCANNING;
@@ -38,8 +45,6 @@ architecture rtl of feature_matching_top is
     signal read_valid : std_logic := '0';
     signal best_update_enable : std_logic;
     signal scan_done_reg : std_logic := '0';
-    constant query_descriptor : std_logic_vector(255 downto 0) :=
-        "1111010000100000111110000100010001011110011010110101001101001000011100111010011100100101000110000101001011010101010011000001001000111011110101000110000000111000001110000011011110111000010100100101101110001110000100010111110111100001101000110100011010100010";
     subtype hamming_count_t is unsigned(8 downto 0);
     signal current_distance0 : hamming_count_t;
     signal current_distance1 : hamming_count_t;
@@ -68,16 +73,26 @@ begin
     ------------------------------------------------
     -- Instantiate the four template memories
     ------------------------------------------------
-
+    query_inst : entity work.template_rom
+        generic map (
+            ADDR_W    => 10,
+            INIT_FILE => "../../../../../templates/Nordjylland.mem"
+        )
+        port map (
+            clk  => clk,
+            addr => query_address,
+            dout => query_descriptor
+        );
+        
     templates_inst : entity work.template_store_4
 
     generic map (
         ADDR_W => 10,
 
-        TEMPLATE0_FILE => "C:/Users/marcu/Desktop/Projects/zedboard-camera-attitude/ORB_FPGA/feature_matching/templates/Egholm.mem",
-        TEMPLATE1_FILE => "C:/Users/marcu/Desktop/Projects/zedboard-camera-attitude/ORB_FPGA/feature_matching/templates/Nordjylland.mem",
-        TEMPLATE2_FILE => "C:/Users/marcu/Desktop/Projects/zedboard-camera-attitude/ORB_FPGA/feature_matching/templates/Kridt.mem",
-        TEMPLATE3_FILE => "C:/Users/marcu/Desktop/Projects/zedboard-camera-attitude/ORB_FPGA/feature_matching/templates/ThatPlaceYouKnow.mem"
+        TEMPLATE0_FILE => "../../../../../templates/Egholm.mem",
+        TEMPLATE1_FILE => "../../../../../templates/Nordjylland.mem",
+        TEMPLATE2_FILE => "../../../../../templates/Kridt.mem",
+        TEMPLATE3_FILE => "../../../../../templates/ThatPlaceYouKnow.mem"
     )
 
     port map (
