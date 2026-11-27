@@ -30,6 +30,7 @@ architecture rtl of feature_matching_top is
     signal descriptor1 : std_logic_vector(255 downto 0);
     signal descriptor2 : std_logic_vector(255 downto 0);
     signal descriptor3 : std_logic_vector(255 downto 0);
+    
     type scan_state_t is (SCANNING, DRAINING, FINISHED);
     signal scan_state : scan_state_t := SCANNING;
     signal scan_address : unsigned(9 downto 0) := (others => '0');
