@@ -27,7 +27,9 @@ const map<string, wstring> templates = {
     {"kridtgrav", L"assets/templates/kridtgrav.png"},
     {"livoe", L"assets/templates/liv\u00F8.png"},
     {"lundoe", L"assets/templates/lund\u00F8.png"},
-    {"testcenter", L"assets/templates/testcenter.png"}};
+    {"testcenter", L"assets/templates/testcenter.png"},
+    {"nordjylland", L"assets/Nordjyland.png"}
+};
 
 Mat load_grayscale(const wstring &path)
 {
@@ -66,9 +68,14 @@ int main()
             throw runtime_error("Expected ORB descriptors with 32 bytes per row");
 
         const string path = "data/" + entry.first + ".mem";
+        const string descriptors_pt = "data/" + entry.first + "_pt.mem";
         ofstream file(path);
         if (!file)
             throw runtime_error("Could not open " + path + " for writing");
+
+        ofstream file_pt(descriptors_pt);
+        if (!file_pt)
+            throw runtime_error("Could not open " + descriptors_pt + " for writing");
 
         for (int row = 0; row < descriptors.rows; ++row)
         {
@@ -80,5 +87,8 @@ int main()
             }
             file << '\n';
         }
+
+        for (const KeyPoint &keypoint : keypoints)
+            file_pt << keypoint.pt.x << ' ' << keypoint.pt.y << '\n';
     }
 }
