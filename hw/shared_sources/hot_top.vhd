@@ -4,7 +4,7 @@
 -- 
 -- Create Date: 26.11.2026 19:26:24
 -- Design Name: 
--- Module Name: TEST - Behavioral
+-- Module Name: hot_tob - Behavioral
 -- Project Name: 
 -- Target Devices: 
 -- Tool Versions: 
@@ -31,11 +31,11 @@ use IEEE.STD_LOGIC_1164.ALL;
 --library UNISIM;
 --use UNISIM.VComponents.all;
 
-entity TEST is
+entity hot_tob is
 --  Port ( );
-end TEST;
+end hot_tob;
 
-architecture Behavioral of TEST is
+architecture Behavioral of hot_tob is
 
 begin
 
@@ -47,7 +47,7 @@ end Behavioral;
 -- 
 -- Create Date: 26.11.2026 19:26:24
 -- Design Name: 
--- Module Name: TEST - Behavioral
+-- Module Name: hot_tob - Behavioral
 -- Project Name: 
 -- Target Devices: 
 -- Tool Versions: 
@@ -74,14 +74,13 @@ use IEEE.STD_LOGIC_1164.ALL;
 --library UNISIM;
 --use UNISIM.VComponents.all;
 
-entity TEST is
+entity hot_tob is
 --  Port ( );
-end TEST;
+end hot_tob;
 
-architecture Behavioral of TEST is
+architecture Behavioral of hot_tob is
 
 begin
 
 
 end Behavioral;
-
