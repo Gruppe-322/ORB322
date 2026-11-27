@@ -1,8 +1,54 @@
 # ones private build of Vivado
 hw/build/
 
-# Vivados logs and error messages
+# Vivado generated directories
+.cache/
+.hw/
+.ip_user_files/
+.runs/
+.sim/
+.Xil/
+
+# Logs and journals
 *.jou
 *.log
 *.str
-.Xil/
+
+# Generated databases
+*.pb
+*.wdb
+*.wdf
+
+# Generated synthesis/implementation outputs
+*.dcp
+*.vds
+*.rpx
+*.rpt
+
+# Bitstreams and hardware files
+*.bit
+*.bin
+*.ltx
+
+# Simulation artifacts
+xsim.dir/
+webtalk/
+
+# Python caches and local environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+.venv-*/
+venv/
+env/
+
+# Windows metadata
+Thumbs.db
+Desktop.ini
+
+# Local editor settings and preserved exports
+/.vscode/
+/.local-archive/
