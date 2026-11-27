@@ -6,7 +6,7 @@ use std.textio.all;
 entity template_rom is
     generic (
         ADDR_W    : positive := 10;
-        INIT_FILE : string := "template0.mem"
+        INIT_FILE : string
     );
     port (
         clk   : in  std_logic;
@@ -26,24 +26,41 @@ architecture rtl of template_rom is
 
 
     -- Load initial memory contents from file.
-    impure function init_rom(file_name : string)
-        return rom_t is
+impure function init_rom(file_name : string)
+    return rom_t is
 
-        file f : text is in file_name;
+    file f : text;
 
-        variable l   : line;
-        variable mem : rom_t;
+    variable l      : line;
+    variable mem    : rom_t;
+    variable status : file_open_status;
 
-    begin
+begin
 
-        for i in rom_t'range loop
-            readline(f, l);
-            read(l, mem(i));
-        end loop;
+    -- Print the filename being requested
+    report "Attempting to open memory file: " & file_name;
+    -- Explicitly open the file
+    file_open(status, f, file_name, read_mode);
 
+    -- Check whether the file was opened successfully
+    if status /= open_ok then
+        report "ERROR: Could not open memory file: " & file_name
+            severity failure;
         return mem;
+    end if;
 
-    end function;
+    report "SUCCESS: Memory file opened: " & file_name;
+    -- Read all descriptors
+    for i in rom_t'range loop
+        readline(f, l);
+        read(l, mem(i));
+    end loop;
+
+    file_close(f);
+
+    return mem;
+
+end function;
 
 
     -- Initialize ROM from descriptor file.
