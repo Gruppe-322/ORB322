@@ -1,86 +1,36 @@
------------------------------------------------------------------------------------
--- Company: 
--- Engineer: 
--- 
--- Create Date: 26.11.2026 19:26:24
--- Design Name: 
--- Module Name: hot_tob - Behavioral
--- Project Name: 
--- Target Devices: 
--- Tool Versions: 
--- Description: 
--- 
--- Dependencies: 
--- 
--- Revision:
--- Revision 0.01 - File Created
--- Additional Comments:
--- 
-----------------------------------------------------------------------------------
-
-
 library IEEE;
 use IEEE.STD_LOGIC_1164.ALL;
 
--- Uncomment the following library declaration if using
--- arithmetic functions with Signed or Unsigned values
---use IEEE.NUMERIC_STD.ALL;
-
--- Uncomment the following library declaration if instantiating
--- any Xilinx leaf cells in this code.
---library UNISIM;
---use UNISIM.VComponents.all;
-
 entity hot_tob is
---  Port ( );
-end hot_tob;
+    port (
+        clk            : in  std_logic;
+        nonzero_flags  : out std_logic_vector(3 downto 0);
+        scan_done      : out std_logic;
+        best_distance0 : out std_logic_vector(8 downto 0);
+        best_index0    : out std_logic_vector(9 downto 0);
+        best_distance1 : out std_logic_vector(8 downto 0);
+        best_index1    : out std_logic_vector(9 downto 0);
+        best_distance2 : out std_logic_vector(8 downto 0);
+        best_index2    : out std_logic_vector(9 downto 0);
+        best_distance3 : out std_logic_vector(8 downto 0);
+        best_index3    : out std_logic_vector(9 downto 0)
+    );
+end entity hot_tob;
 
 architecture Behavioral of hot_tob is
-
 begin
-
-
-end Behavioral;
----------------------------------------------------------------------------------
--- Company: 
--- Engineer: 
--- 
--- Create Date: 26.11.2026 19:26:24
--- Design Name: 
--- Module Name: hot_tob - Behavioral
--- Project Name: 
--- Target Devices: 
--- Tool Versions: 
--- Description: 
--- 
--- Dependencies: 
--- 
--- Revision:
--- Revision 0.01 - File Created
--- Additional Comments:
--- 
-----------------------------------------------------------------------------------
-
-
-library IEEE;
-use IEEE.STD_LOGIC_1164.ALL;
-
--- Uncomment the following library declaration if using
--- arithmetic functions with Signed or Unsigned values
---use IEEE.NUMERIC_STD.ALL;
-
--- Uncomment the following library declaration if instantiating
--- any Xilinx leaf cells in this code.
---library UNISIM;
---use UNISIM.VComponents.all;
-
-entity hot_tob is
---  Port ( );
-end hot_tob;
-
-architecture Behavioral of hot_tob is
-
-begin
-
-
-end Behavioral;
+    feature_matching : entity work.feature_matching_top
+        port map (
+            clk            => clk,
+            nonzero_flags  => nonzero_flags,
+            scan_done      => scan_done,
+            best_distance0 => best_distance0,
+            best_index0    => best_index0,
+            best_distance1 => best_distance1,
+            best_index1    => best_index1,
+            best_distance2 => best_distance2,
+            best_index2    => best_index2,
+            best_distance3 => best_distance3,
+            best_index3    => best_index3
+        );
+end architecture Behavioral;
