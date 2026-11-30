@@ -91,7 +91,55 @@ begin
 
 
         ------------------------------------------------
-        -- Test 3: Equal distances
+        -- Test 3: Template 1 should win
+        ------------------------------------------------
+
+        d0 <= "000010010"; -- 18
+        d1 <= "000000111"; -- 7
+        d2 <= "000001001"; -- 9
+        d3 <= "000101000"; -- 40
+
+        wait for 10 ns;
+
+        assert global_distance = "000000111"
+            report "Test 3 FAILED: Incorrect distance"
+            severity error;
+
+        assert global_template = "01"
+            report "Test 3 FAILED: Incorrect template"
+            severity error;
+
+        assert global_index = std_logic_vector(to_unsigned(864, 10))
+            report "Test 3 FAILED: Incorrect index"
+            severity error;
+
+
+        ------------------------------------------------
+        -- Test 4: Template 2 should win
+        ------------------------------------------------
+
+        d0 <= "000010010"; -- 18
+        d1 <= "000101000"; -- 40
+        d2 <= "000000011"; -- 3
+        d3 <= "000010001"; -- 17
+
+        wait for 10 ns;
+
+        assert global_distance = "000000011"
+            report "Test 4 FAILED: Incorrect distance"
+            severity error;
+
+        assert global_template = "10"
+            report "Test 4 FAILED: Incorrect template"
+            severity error;
+
+        assert global_index = std_logic_vector(to_unsigned(302, 10))
+            report "Test 4 FAILED: Incorrect index"
+            severity error;
+
+
+        ------------------------------------------------
+        -- Test 5: Equal distances
         ------------------------------------------------
 
         d0 <= "000001100"; -- 12
@@ -102,15 +150,15 @@ begin
         wait for 10 ns;
 
         assert global_distance = "000001100"
-            report "Test 3 FAILED: Incorrect distance"
+            report "Test 5 FAILED: Incorrect distance"
             severity error;
 
         assert global_template = "00"
-            report "Test 3 FAILED: Incorrect tie selection"
+            report "Test 5 FAILED: Incorrect tie selection"
             severity error;
 
         assert global_index = std_logic_vector(to_unsigned(127, 10))
-            report "Test 3 FAILED: Incorrect index"
+            report "Test 5 FAILED: Incorrect index"
             severity error;
 
 
