@@ -44,6 +44,8 @@ architecture rtl of feature_matching_top is
     signal read_address : unsigned(9 downto 0) := (others => '0');
     signal read_valid : std_logic := '0';
     signal best_update_enable : std_logic;
+    signal template_nonzero : std_logic_vector(3 downto 0);
+    signal template_update_enable : std_logic_vector(3 downto 0);
     signal scan_done_reg : std_logic := '0';
     subtype hamming_count_t is unsigned(8 downto 0);
     
@@ -150,11 +152,20 @@ begin
         );
 
     best_update_enable <= '1' when read_valid = '1' and scan_state /= FINISHED else '0';
+    template_nonzero(0) <= has_one(descriptor0);
+    template_nonzero(1) <= has_one(descriptor1);
+    template_nonzero(2) <= has_one(descriptor2);
+    template_nonzero(3) <= has_one(descriptor3);
+
+    template_update_enable(0) <= best_update_enable and template_nonzero(0);
+    template_update_enable(1) <= best_update_enable and template_nonzero(1);
+    template_update_enable(2) <= best_update_enable and template_nonzero(2);
+    template_update_enable(3) <= best_update_enable and template_nonzero(3);
 
     best_unit0 : entity work.best_distance_unit
         port map (
             clk => clk,
-            enable => best_update_enable,
+            enable => template_update_enable(0),
             distance_in => current_distance0,
             index_in => read_address,
             best_distance => best_distance0_int,
@@ -164,7 +175,7 @@ begin
     best_unit1 : entity work.best_distance_unit
         port map (
             clk => clk,
-            enable => best_update_enable,
+            enable => template_update_enable(1),
             distance_in => current_distance1,
             index_in => read_address,
             best_distance => best_distance1_int,
@@ -174,7 +185,7 @@ begin
     best_unit2 : entity work.best_distance_unit
         port map (
             clk => clk,
-            enable => best_update_enable,
+            enable => template_update_enable(2),
             distance_in => current_distance2,
             index_in => read_address,
             best_distance => best_distance2_int,
@@ -184,7 +195,7 @@ begin
     best_unit3 : entity work.best_distance_unit
         port map (
             clk => clk,
-            enable => best_update_enable,
+            enable => template_update_enable(3),
             distance_in => current_distance3,
             index_in => read_address,
             best_distance => best_distance3_int,
@@ -229,10 +240,7 @@ begin
     best_index2 <= best_index2_int;
     best_index3 <= best_index3_int;
 
-    nonzero_flags(0) <= has_one(descriptor0);
-    nonzero_flags(1) <= has_one(descriptor1);
-    nonzero_flags(2) <= has_one(descriptor2);
-    nonzero_flags(3) <= has_one(descriptor3);
+    nonzero_flags <= template_nonzero;
 
     scan_done <= scan_done_reg;
     scan_process : process(clk)
