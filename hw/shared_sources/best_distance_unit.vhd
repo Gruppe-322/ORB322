@@ -52,7 +52,6 @@ begin
     process(clk)
     begin
         if rising_edge(clk) then
-        if rising_edge(clk) then
 
             if clear = '1' then
                 -- Back to the starting state. This wins over 'enable'.
