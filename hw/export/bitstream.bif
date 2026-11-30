@@ -1,0 +1,4 @@
+all:
+{
+  orb_system_wrapper.bit
+}

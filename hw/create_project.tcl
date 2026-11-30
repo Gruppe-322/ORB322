@@ -1,6 +1,5 @@
 # create_project.tcl - opretter Vivado-projektet ud fra filerne i repoet
 
-
 # --- 1. Stier ------------------------------------------------------
 set script_dir [file dirname [file normalize [info script]]]
 
@@ -16,6 +15,15 @@ puts "Script-mappe: $script_dir"
 catch {close_project}
 create_project $proj_name $build_dir -part xc7z020clg484-1 -force
 set_property target_language VHDL [current_project]
+
+# ZedBoard: giver korrekt opsætning af DDR, clock og pins
+set zed_board [lindex [lsort [get_board_parts *zedboard*]] end]
+if {$zed_board eq ""} {
+    puts "ADVARSEL: ZedBoard board-filer ikke fundet"
+} else {
+    set_property board_part $zed_board [current_project]
+    puts "Board: $zed_board"
+}
 
 # --- 3. Tilføj filer -----------------------------------------------
 set src_files [glob -nocomplain -directory $src_dir *.vhd]
