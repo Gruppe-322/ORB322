@@ -46,12 +46,28 @@ architecture rtl of feature_matching_top is
     signal best_update_enable : std_logic;
     signal scan_done_reg : std_logic := '0';
     subtype hamming_count_t is unsigned(8 downto 0);
+    
     signal current_distance0 : hamming_count_t;
     signal current_distance1 : hamming_count_t;
     signal current_distance2 : hamming_count_t;
     signal current_distance3 : hamming_count_t;
 
-
+    -- Best results from each template memory
+    signal best_distance0_int : std_logic_vector(8 downto 0);
+    signal best_distance1_int : std_logic_vector(8 downto 0);
+    signal best_distance2_int : std_logic_vector(8 downto 0);
+    signal best_distance3_int : std_logic_vector(8 downto 0);
+    
+    signal best_index0_int : std_logic_vector(9 downto 0);
+    signal best_index1_int : std_logic_vector(9 downto 0);
+    signal best_index2_int : std_logic_vector(9 downto 0);
+    signal best_index3_int : std_logic_vector(9 downto 0);
+    
+    -- Overall best result
+    signal global_best_distance : std_logic_vector(8 downto 0);
+    signal global_best_template : std_logic_vector(1 downto 0);
+    signal global_best_index : std_logic_vector(9 downto 0);
+    
     -- Returns 1 if any bit in the descriptor is 1
     function has_one(v : std_logic_vector)
         return std_logic is
@@ -141,8 +157,8 @@ begin
             enable => best_update_enable,
             distance_in => current_distance0,
             index_in => read_address,
-            best_distance => best_distance0,
-            best_index => best_index0
+            best_distance => best_distance0_int,
+            best_index => best_index0_int
         );
 
     best_unit1 : entity work.best_distance_unit
@@ -151,8 +167,8 @@ begin
             enable => best_update_enable,
             distance_in => current_distance1,
             index_in => read_address,
-            best_distance => best_distance1,
-            best_index => best_index1
+            best_distance => best_distance1_int,
+            best_index => best_index1_int
         );
 
     best_unit2 : entity work.best_distance_unit
@@ -161,8 +177,8 @@ begin
             enable => best_update_enable,
             distance_in => current_distance2,
             index_in => read_address,
-            best_distance => best_distance2,
-            best_index => best_index2
+            best_distance => best_distance2_int,
+            best_index => best_index2_int
         );
 
     best_unit3 : entity work.best_distance_unit
@@ -171,9 +187,47 @@ begin
             enable => best_update_enable,
             distance_in => current_distance3,
             index_in => read_address,
-            best_distance => best_distance3,
-            best_index => best_index3
+            best_distance => best_distance3_int,
+            best_index => best_index3_int
         );
+        
+    ------------------------------------------------
+    -- Compare the best results from all templates
+    ------------------------------------------------
+
+    best_selector_inst : entity work.best_template_selector
+
+    port map (
+
+        -- Four minimum distances
+        best_distance0 => best_distance0_int,
+        best_distance1 => best_distance1_int,
+        best_distance2 => best_distance2_int,
+        best_distance3 => best_distance3_int,
+
+        -- Four corresponding descriptor indices
+        best_index0 => best_index0_int,
+        best_index1 => best_index1_int,
+        best_index2 => best_index2_int,
+        best_index3 => best_index3_int,
+
+        -- Overall best result
+        global_best_distance => global_best_distance,
+        global_best_template => global_best_template,
+        global_best_index => global_best_index
+
+    );
+        
+    -- Connect internal best results to top-level outputs
+    best_distance0 <= best_distance0_int;
+    best_distance1 <= best_distance1_int;
+    best_distance2 <= best_distance2_int;
+    best_distance3 <= best_distance3_int;
+    
+    best_index0 <= best_index0_int;
+    best_index1 <= best_index1_int;
+    best_index2 <= best_index2_int;
+    best_index3 <= best_index3_int;
 
     nonzero_flags(0) <= has_one(descriptor0);
     nonzero_flags(1) <= has_one(descriptor1);
