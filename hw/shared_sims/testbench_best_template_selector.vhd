@@ -3,10 +3,10 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
-entity best_template_selector_tb is
-end entity best_template_selector_tb;
+entity tb_best_template_selector is
+end entity tb_best_template_selector;
 
-architecture sim of best_template_selector_tb is
+architecture sim of tb_best_template_selector is
 
     signal d0, d1, d2, d3 : std_logic_vector(8 downto 0) := (others => '0');
     signal i0, i1, i2, i3 : std_logic_vector(9 downto 0) := (others => '0');
