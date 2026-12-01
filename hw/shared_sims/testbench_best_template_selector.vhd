@@ -3,13 +3,15 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
-entity tb_best_template_selector is
-end entity tb_best_template_selector;
+entity best_template_selector_tb is
+end entity best_template_selector_tb;
 
-architecture sim of tb_best_template_selector is
+architecture sim of best_template_selector_tb is
 
     signal d0, d1, d2, d3 : std_logic_vector(8 downto 0) := (others => '0');
     signal i0, i1, i2, i3 : std_logic_vector(9 downto 0) := (others => '0');
+    signal distances : std_logic_vector(4 * 9 - 1 downto 0);
+    signal indices : std_logic_vector(4 * 10 - 1 downto 0);
 
     signal global_distance : std_logic_vector(8 downto 0);
     signal global_template : std_logic_vector(1 downto 0);
@@ -17,14 +19,17 @@ architecture sim of tb_best_template_selector is
 
 begin
 
+    distances <= d3 & d2 & d1 & d0;
+    indices <= i3 & i2 & i1 & i0;
+
     uut : entity work.best_template_selector
         generic map (
             TEMPLATE_COUNT => 4,
             TEMPLATE_ID_WIDTH => 2
         )
         port map (
-            best_distances => d3 & d2 & d1 & d0,
-            best_indices => i3 & i2 & i1 & i0,
+            best_distances => distances,
+            best_indices => indices,
 
             global_best_distance => global_distance,
             global_best_template => global_template,

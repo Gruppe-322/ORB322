@@ -11,7 +11,7 @@ entity hamming_distance_unit is
     port (
         descriptor_a : in std_logic_vector(DESC_W - 1 downto 0);
         descriptor_b : in std_logic_vector(DESC_W - 1 downto 0);
-        distance : out unsigned(HAMMING_DIST - 1 downto 0) 
+        distance : out unsigned(HAMMING_DIST - 1 downto 0)
     );
 end entity hamming_distance_unit;
 

@@ -66,7 +66,7 @@ begin
                 best_index_reg    <= index_in;
                 best_payload_reg  <= payload_in;
                 found_reg         <= '1';
-                
+
             end if;
         end if;
     end process;
