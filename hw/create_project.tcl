@@ -45,6 +45,9 @@ foreach bd_tcl [glob -nocomplain -directory $bd_dir *.tcl] {
 }
 
 # --- 5. Afslut -----------------------------------------------------
+if {[llength [get_files -quiet *.bd]] == 0} {
+    set_property top hot_tob [get_filesets sources_1]
+}
 update_compile_order -fileset sources_1
 update_compile_order -fileset sim_1
 puts "Projekt klar: [file join $build_dir $proj_name.xpr]"

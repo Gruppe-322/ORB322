@@ -24,6 +24,30 @@ g++ -std=c++17 @opencvCflags sw\test_orb.cpp -o sw\test_orb.exe @opencvLibs
 .\sw\test_orb.exe
 ```
 
+## `test_orb_dma.cpp`
+
+This is a fixed-input Linux/PetaLinux board demo. It receives 1,024 DMA results, groups them by template, keeps Hamming distances at or below 30, then draws the matches, group centre and inlier bounding rectangle. It uses the query image coordinates supplied by the FPGA; it does not calculate descriptors or rerun software matching.
+
+Each result is five little-endian 32-bit words (20 bytes):
+
+| Byte offset | Field |
+|---:|---|
+| 0 | Query x coordinate |
+| 4 | Query y coordinate |
+| 8 | Template ID |
+| 12 | Hamming distance |
+| 16 | Descriptor index |
+
+Build and run from the repository root on the board. It reads `assets/Nordjyland.png` and the first 1,024 `x y` rows of `data/nordjylland_pt.mem`, then writes `output_dma.png`. These paths, the 1,024-query count and distance cutoff are fixed in the source; there are no command-line options.
+
+```sh
+cd /path/to/ORB322
+g++ -std=c++17 -O2 -Wall -Wextra $(pkg-config --cflags opencv4) sw/test_orb_dma.cpp -o sw/test_orb_dma $(pkg-config --libs opencv4) -pthread
+sudo ./sw/test_orb_dma
+```
+
+The prototype requires OpenCV 4, root access to `/dev/mem`, the matching FPGA design and the result buffer at `0x1E800000` already reserved with `no-map`. It assumes this board setup and does not inspect the device tree. It uses the matching DMA at `0x40420000` and metadata/start GPIO at `0x41220000`. Each query is received separately with a 5-second timeout. The query index selects one of the current ROM's 1,024 descriptors; x/y are sent separately as metadata.
+
 ## `GenTestDescriptors\gen.cpp`
 
 Compile and run the descriptor generator. It reads images from `assets/` and writes descriptor and keypoint files into `data/`.
