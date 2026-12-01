@@ -119,12 +119,12 @@ static void wait_done(uint32_t status_reg)
     exit(1);
 }
 
-static int round_half_up(double v)
+static int round_half_up(double v) /*runder tal*/
 {
-    return (int)floor(v + 0.5 + 1e-9);
+    return (int)floor(v + 0.5);
 }
 
-/* Raster-rækkefølge: y først, så x */
+/* Raster-rækkefølge: y først*/
 static bool raster_order(const cv::KeyPoint &a, const cv::KeyPoint &b)
 {
     int ay = (int)lroundf(a.pt.y), by = (int)lroundf(b.pt.y);
@@ -138,25 +138,17 @@ static bool raster_order(const cv::KeyPoint &a, const cv::KeyPoint &b)
  * ====================================================================== */
 static std::vector<cv::KeyPoint> find_keypoints(const cv::Mat &img)
 {
-    std::vector<cv::KeyPoint> kps;
-    cv::FAST(img, kps, FAST_THRESHOLD, true, cv::FastFeatureDetector::TYPE_9_16);
-    cv::KeyPointsFilter::runByImageBorder(kps, img.size(), BORDER);
-        if ((int)kps.size() > MAX_KEYPOINTS) {
-        std::stable_sort(kps.begin(), kps.end(),
+    std::vector<cv::KeyPoint> kps; /*opretter en liste til keypoints*/
+    cv::FAST(img, kps, FAST_THRESHOLD, true, cv::FastFeatureDetector::TYPE_9_16); /*openCV fast funktion, gråtone billede, liste, keypoint threshold, true til nms3x3*/
+    cv::KeyPointsFilter::runByImageBorder(kps, img.size(), BORDER); /*liste, billede størrelse, hvor langt fra kanten (31)*/
+        if ((int)kps.size() > MAX_KEYPOINTS) { /*overstiger kps.liste maks sat, resize, beholder kun bedste*/
+        std::stable_sort(kps.begin(), kps.end(), /*sorter liste, stable = samme score beholder deres plads ved sortering*/
                          [](const cv::KeyPoint &a, const cv::KeyPoint &b) {
                              return a.response > b.response;
                          });
         kps.resize(MAX_KEYPOINTS);
     }
     std::sort(kps.begin(), kps.end(), raster_order);
-
-    if (kps.size() > MAX_RESULTS)
-    {
-        printf("Advarsel: %d keypoints, kun plads til %d\n",
-               (int)kps.size(), (int)MAX_RESULTS);
-        kps.resize(MAX_RESULTS);
-    }
-    return kps;
 }
 
 /* ======================================================================
@@ -164,10 +156,10 @@ static std::vector<cv::KeyPoint> find_keypoints(const cv::Mat &img)
  * ====================================================================== */
 static int angle_step(const cv::Mat &img, int x, int y)
 {
-    long m10 = 0, m01 = 0;
-    for (int dy = -PATCH_HALF; dy <= PATCH_HALF; dy++)
+    long m10 = 0, m01 = 0; /*reset*/
+    for (int dy = -PATCH_HALF; dy <= PATCH_HALF; dy++) /*fra -15 til 15 i y-retning*/
     {
-        for (int dx = -PATCH_HALF; dx <= PATCH_HALF; dx++)
+        for (int dx = -PATCH_HALF; dx <= PATCH_HALF; dx++) /*fra -15 til 15 i x-retning*/
         {
             if (dx * dx + dy * dy > PATCH_HALF * PATCH_HALF)
                 continue; /* uden for cirklen */
@@ -176,10 +168,10 @@ static int angle_step(const cv::Mat &img, int x, int y)
             m01 += dy * pixel;
         }
     }
-    double angle_deg = atan2((double)m01, (double)m10) * 180.0 / M_PI;
+    double angle_deg = atan2((double)m01, (double)m10) * 180.0 / M_PI; /*udregner vinkel*/
     if (angle_deg < 0.0)
         angle_deg += 360.0;
-    return round_half_up(angle_deg / (360.0 / N_ANGLE_STEPS)) % N_ANGLE_STEPS;
+    return round_half_up(angle_deg / (360.0 / N_ANGLE_STEPS)) % N_ANGLE_STEPS; /*returnere vinkel trin*/
 }
 
 /* Pak x, y og vinkel-trin i ét 32-bit ord: [28:24] vinkel, [23:12] y, [11:0] x */
@@ -195,8 +187,7 @@ static void run_rbrief(int n_keypoints)
 {
     /* Nulstil DMA'en og start begge kanaler */
     dma_write(MM2S_CONTROL, CONTROL_RESET);
-    while (dma_read(MM2S_CONTROL) & CONTROL_RESET)
-        ;
+    while (dma_read(MM2S_CONTROL) & CONTROL_RESET);
     dma_write(MM2S_CONTROL, CONTROL_RUN);
     dma_write(S2MM_CONTROL, CONTROL_RUN);
 
@@ -219,15 +210,15 @@ static void run_rbrief(int n_keypoints)
  * ====================================================================== */
 int main(int argc, char **argv)
 {
-    if (argc < 2)
+    if (argc < 2) /*mindst 2 argumenter ved opstart af programmet*/
     {
         printf("Brug: %s billede.png\n", argv[0]);
         return 1;
     }
 
     /* Indlæs billedet */
-    double t_start = now_ms();
-    cv::Mat img = cv::imread(argv[1], cv::IMREAD_GRAYSCALE);
+    double t_start = now_ms(); /*tid*/
+    cv::Mat img = cv::imread(argv[1], cv::IMREAD_GRAYSCALE); 
     if (img.empty())
     {
         printf("Kunne ikke læse billedet: %s\n", argv[1]);
@@ -282,7 +273,7 @@ int main(int argc, char **argv)
     gpio[2] = 1;    /* start */
     gpio[2] = 0;    /* tilbage til 0 (puls) */
 
-    FILE *out = fopen("fpga_words.txt", "w");
+    FILE *out = fopen("fpga_words.txt", "w"); /*gem til txt også*/
     for (int i = 0; i < n * WORDS_PER_RESULT; i++)
         fprintf(out, "%08x\n", ddr_results[i]);
     fclose(out);
