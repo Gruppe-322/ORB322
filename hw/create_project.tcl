@@ -32,8 +32,8 @@ if {[llength $src_files] > 0} { add_files -fileset sources_1 $src_files }
 set sim_files [glob -nocomplain -directory $sim_dir *.vhd *.txt]
 if {[llength $sim_files] > 0} { add_files -fileset sim_1 $sim_files }
 
-set xdc_files [glob -nocomplain -directory $xdc_dir *.xdc]
-if {[llength $xdc_files] > 0} { add_files -fileset constrs_1 $xdc_files }
+# This PS block design uses FCLK_CLK0; CONST.xdc belongs to the old clk/Y9 top.
+update_compile_order -fileset sources_1
 
 # --- 4. Block designs ----------------------------------------------
 set bd_dir [file join $script_dir shared_bd]
@@ -42,12 +42,10 @@ foreach bd_tcl [glob -nocomplain -directory $bd_dir *.tcl] {
     set bd_file [get_files [current_bd_design].bd]
     set wrapper [make_wrapper -files $bd_file -top]
     add_files -norecurse $wrapper
+    set_property top [file rootname [file tail $wrapper]] [get_filesets sources_1]
 }
 
 # --- 5. Afslut -----------------------------------------------------
-if {[llength [get_files -quiet *.bd]] == 0} {
-    set_property top hot_tob [get_filesets sources_1]
-}
 update_compile_order -fileset sources_1
 update_compile_order -fileset sim_1
 puts "Projekt klar: [file join $build_dir $proj_name.xpr]"

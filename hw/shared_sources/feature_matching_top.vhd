@@ -15,7 +15,9 @@ entity feature_matching_top is
         result_valid : out std_logic;
         result_ready : in std_logic := '0';
         aresetn : in std_logic := '1';
-        query_index : in std_logic_vector(9 downto 0) := (others => '0');
+        query_descriptor : in std_logic_vector(255 downto 0);
+        query_valid : in std_logic;
+        query_ready : out std_logic;
         query_x : in std_logic_vector(15 downto 0) := (others => '0');
         query_y : in std_logic_vector(15 downto 0) := (others => '0');
         global_best_x : out std_logic_vector(15 downto 0);
@@ -29,10 +31,9 @@ architecture rtl of feature_matching_top is
     subtype descriptor_t is std_logic_vector(255 downto 0);
     type descriptor_array_t is array (natural range <>) of descriptor_t;
     type distance_array_t is array (natural range <>) of unsigned(8 downto 0);
-    type scan_state_t is (WAIT_QUERY, SCANNING, FINISHED, RESULT_ACCEPTED);
+    type scan_state_t is (WAIT_QUERY, SCANNING, FINISHED);
 
-    signal query_descriptor : descriptor_t;
-    signal query_address : unsigned(9 downto 0) := (others => '0');
+    signal query_descriptor_reg : descriptor_t := (others => '0');
     signal template_descriptors : descriptor_array_t(0 to TEMPLATE_COUNT - 1);
     signal template_nonzero : std_logic_vector(TEMPLATE_COUNT - 1 downto 0);
     signal template_distances : distance_array_t(0 to TEMPLATE_COUNT - 1);
@@ -61,18 +62,8 @@ architecture rtl of feature_matching_top is
         return result;
     end function;
 begin
-    clear_best <= not aresetn;
-
-    nordjylland_query_rom : entity work.template_rom
-        generic map (
-            ADDR_W => 10,
-            INIT_FILE => TEMPLATE_DIR & "Nordjylland.mem"
-        )
-        port map (
-            clk => clk,
-            addr => query_address,
-            dout => query_descriptor
-        );
+    clear_best <= '1' when aresetn = '0' or scan_state = WAIT_QUERY else '0';
+    query_ready <= '1' when scan_state = WAIT_QUERY and aresetn = '1' else '0';
 
     borreholm_rom : entity work.template_rom
         generic map (ADDR_W => 10, INIT_FILE => TEMPLATE_DIR & "borreholm.mem")
@@ -112,7 +103,7 @@ begin
         distance_unit : entity work.hamming_distance_unit
             port map (
                 descriptor_a => template_descriptors(template_id),
-                descriptor_b => query_descriptor,
+                descriptor_b => query_descriptor_reg,
                 distance => template_distances(template_id)
             );
     end generate;
@@ -172,10 +163,16 @@ begin
             else
                 case scan_state is
                     when WAIT_QUERY =>
-                        query_address <= unsigned(query_index);
-                        query_x_reg <= query_x;
-                        query_y_reg <= query_y;
-                        scan_state <= SCANNING;
+                        if query_valid = '1' then
+                            query_descriptor_reg <= query_descriptor;
+                            query_x_reg <= query_x;
+                            query_y_reg <= query_y;
+                            scan_address <= (others => '0');
+                            read_address <= (others => '0');
+                            read_valid <= '0';
+                            scan_done_reg <= '0';
+                            scan_state <= SCANNING;
+                        end if;
 
                     when SCANNING =>
                         read_address <= scan_address;
@@ -190,11 +187,8 @@ begin
 
                     when FINISHED =>
                         if result_ready = '1' then
-                            scan_state <= RESULT_ACCEPTED;
+                            scan_state <= WAIT_QUERY;
                         end if;
-
-                    when RESULT_ACCEPTED =>
-                        null;
                 end case;
             end if;
         end if;

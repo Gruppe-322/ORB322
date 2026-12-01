@@ -46,7 +46,7 @@ if { [string first $scripts_vivado_version $current_vivado_version] == -1 } {
 
 # The design that will be created by this Tcl script contains the following 
 # module references:
-# rbrief, patch_reader
+# rbrief, patch_reader, feature_matching_dma_top
 
 # Please add the sources of those modules before sourcing this Tcl script.
 
@@ -68,7 +68,7 @@ set design_name orb_system
 # This script was generated for a remote BD. To create a non-remote design,
 # change the variable <run_remote_bd_flow> to <0>.
 
-set run_remote_bd_flow 1
+set run_remote_bd_flow 0
 if { $run_remote_bd_flow == 1 } {
   # Set the reference directory for source file relative paths (by default 
   # the value is script directory path)
@@ -168,6 +168,7 @@ if { $bCheckModules == 1 } {
    set list_check_mods "\ 
 rbrief\
 patch_reader\
+feature_matching_dma_top\
 "
 
    set list_mods_missing ""
@@ -550,6 +551,10 @@ proc create_root_design { parentCell } {
      return 1
    }
   
+  # Match live descriptors through the existing DMA S2MM and HP0 path.
+  set matching_top [create_bd_cell -type module -reference feature_matching_dma_top matching_top]
+  set_property CONFIG.TEMPLATE_DIR "[file normalize [file join $::script_folder .. templates]]/" $matching_top
+
   # Create instance: rst_ps7_0_100M, and set properties
   set rst_ps7_0_100M [ create_bd_cell -type ip -vlnv xilinx.com:ip:proc_sys_reset:5.0 rst_ps7_0_100M ]
 
@@ -594,7 +599,8 @@ proc create_root_design { parentCell } {
   connect_bd_intf_net -intf_net processing_system7_0_DDR [get_bd_intf_ports DDR] [get_bd_intf_pins processing_system7_0/DDR]
   connect_bd_intf_net -intf_net processing_system7_0_FIXED_IO [get_bd_intf_ports FIXED_IO] [get_bd_intf_pins processing_system7_0/FIXED_IO]
   connect_bd_intf_net -intf_net processing_system7_0_M_AXI_GP0 [get_bd_intf_pins processing_system7_0/M_AXI_GP0] [get_bd_intf_pins axi_smc/S00_AXI]
-  connect_bd_intf_net -intf_net rbrief_0_m_axis_desc [get_bd_intf_pins rbrief_0/m_axis_desc] [get_bd_intf_pins axi_dma_0/S_AXIS_S2MM]
+  connect_bd_intf_net -intf_net rbrief_0_m_axis_desc [get_bd_intf_pins rbrief_0/m_axis_desc] [get_bd_intf_pins matching_top/s_axis_desc]
+  connect_bd_intf_net -intf_net matching_top_m_axis [get_bd_intf_pins matching_top/m_axis] [get_bd_intf_pins axi_dma_0/S_AXIS_S2MM]
 
   # Create port connections
   connect_bd_net -net processing_system7_0_FCLK_CLK0  [get_bd_pins processing_system7_0/FCLK_CLK0] \
@@ -610,6 +616,7 @@ proc create_root_design { parentCell } {
   [get_bd_pins axi_mem_intercon/M00_ACLK] \
   [get_bd_pins axi_mem_intercon/ACLK] \
   [get_bd_pins rbrief_0/aclk] \
+  [get_bd_pins matching_top/aclk] \
   [get_bd_pins axi_dma_0/m_axi_s2mm_aclk] \
   [get_bd_pins axi_dma_0/m_axi_mm2s_aclk] \
   [get_bd_pins axi_mem_intercon/S01_ACLK] \
@@ -627,6 +634,7 @@ proc create_root_design { parentCell } {
   [get_bd_pins axi_mem_intercon/M00_ARESETN] \
   [get_bd_pins axi_mem_intercon/ARESETN] \
   [get_bd_pins rbrief_0/aresetn] \
+  [get_bd_pins matching_top/aresetn] \
   [get_bd_pins axi_mem_intercon/S01_ARESETN] \
   [get_bd_pins axi_mem_intercon/S02_ARESETN] \
   [get_bd_pins axi_gpio_0/s_axi_aresetn]
