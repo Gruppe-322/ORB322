@@ -287,7 +287,7 @@ int main(int argc, char **argv)
         fprintf(out, "%08x\n", ddr_results[i]);
     fclose(out);
 
-    printf("Keypoints: %d\n", n);
+    printf("Keypoints: %d\n", n); 
     printf("Tid:  billede ind i DDR  %8.1f ms\n", t_image - t_start);
     printf("      FAST               %8.1f ms\n", t_fast - t_image);
     printf("      oFAST              %8.1f ms\n", t_ofast - t_fast);
