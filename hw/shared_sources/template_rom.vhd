@@ -32,8 +32,9 @@ impure function init_rom(file_name : string)
     file f : text;
 
     variable l      : line;
-    variable mem    : rom_t;
+    variable mem    : rom_t := (others => (others => '0'));
     variable status : file_open_status;
+    variable descriptor_index : natural := rom_t'low;
 
 begin
 
@@ -50,11 +51,17 @@ begin
     end if;
 
     report "SUCCESS: Memory file opened: " & file_name;
-    -- Read all descriptors
-    for i in rom_t'range loop
+    -- Load available descriptors and leave the remaining rows zero-padded.
+    while not endfile(f) and descriptor_index <= rom_t'high loop
         readline(f, l);
-        read(l, mem(i));
+        read(l, mem(descriptor_index));
+        descriptor_index := descriptor_index + 1;
     end loop;
+
+    if not endfile(f) then
+        report "WARNING: Template file exceeds ROM depth and will be truncated: " & file_name
+            severity warning;
+    end if;
 
     file_close(f);
 
