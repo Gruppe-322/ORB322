@@ -8,8 +8,8 @@ end entity best_template_selector_tb;
 
 architecture sim of best_template_selector_tb is
 
-    signal d0, d1, d2, d3 : std_logic_vector(8 downto 0);
-    signal i0, i1, i2, i3 : std_logic_vector(9 downto 0);
+    signal d0, d1, d2, d3 : std_logic_vector(8 downto 0) := (others => '0');
+    signal i0, i1, i2, i3 : std_logic_vector(9 downto 0) := (others => '0');
 
     signal global_distance : std_logic_vector(8 downto 0);
     signal global_template : std_logic_vector(1 downto 0);
@@ -18,16 +18,13 @@ architecture sim of best_template_selector_tb is
 begin
 
     uut : entity work.best_template_selector
+        generic map (
+            TEMPLATE_COUNT => 4,
+            TEMPLATE_ID_WIDTH => 2
+        )
         port map (
-            best_distance0 => d0,
-            best_distance1 => d1,
-            best_distance2 => d2,
-            best_distance3 => d3,
-
-            best_index0 => i0,
-            best_index1 => i1,
-            best_index2 => i2,
-            best_index3 => i3,
+            best_distances => d3 & d2 & d1 & d0,
+            best_indices => i3 & i2 & i1 & i0,
 
             global_best_distance => global_distance,
             global_best_template => global_template,

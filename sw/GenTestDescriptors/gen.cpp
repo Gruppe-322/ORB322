@@ -1,5 +1,6 @@
 #include <fstream>
 #include <filesystem>
+#include <iostream>
 #include <iterator>
 #include <map>
 #include <stdexcept>
@@ -66,6 +67,13 @@ int main()
 
         if (descriptors.empty() || descriptors.type() != CV_8UC1 || descriptors.cols != 32)
             throw runtime_error("Expected ORB descriptors with 32 bytes per row");
+
+        if (descriptors.rows > 1024)
+        {
+            cerr << "Excluding " << entry.first << ": " << descriptors.rows
+                 << " descriptors (maximum is 1024)\n";
+            continue;
+        }
 
         const string path = "data/" + entry.first + ".mem";
         const string descriptors_pt = "data/" + entry.first + "_pt.mem";

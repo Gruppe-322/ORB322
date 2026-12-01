@@ -3,246 +3,141 @@ use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
 entity feature_matching_top is
-
     port (
         clk : in std_logic;
-
-        -- Status for the descriptor currently read from each ROM
-        nonzero_flags : out std_logic_vector(3 downto 0);
         scan_done : out std_logic;
-        best_distance0 : out std_logic_vector(8 downto 0);
-        best_index0 : out std_logic_vector(9 downto 0);
-        best_distance1 : out std_logic_vector(8 downto 0);
-        best_index1 : out std_logic_vector(9 downto 0);
-        best_distance2 : out std_logic_vector(8 downto 0);
-        best_index2 : out std_logic_vector(9 downto 0);
-        best_distance3 : out std_logic_vector(8 downto 0);
-        best_index3 : out std_logic_vector(9 downto 0);
-        result_valid   : out std_logic;
-        query_index_out : out std_logic_vector(9 downto 0)
+        global_best_distance : out std_logic_vector(8 downto 0);
+        global_best_template : out std_logic_vector(3 downto 0);
+        global_best_index : out std_logic_vector(9 downto 0)
     );
-
 end entity feature_matching_top;
 
-
 architecture rtl of feature_matching_top is
+    constant TEMPLATE_COUNT : positive := 8;
 
-    -- Four template ROM outputs
-    signal descriptor0 : std_logic_vector(255 downto 0);
-    signal descriptor1 : std_logic_vector(255 downto 0);
-    signal descriptor2 : std_logic_vector(255 downto 0);
-    signal descriptor3 : std_logic_vector(255 downto 0);
+    subtype descriptor_t is std_logic_vector(255 downto 0);
+    type descriptor_array_t is array (natural range <>) of descriptor_t;
+    type distance_array_t is array (natural range <>) of unsigned(8 downto 0);
+    type scan_state_t is (SCANNING, FINISHED);
 
-    -- Query ROM output
-    signal query_descriptor : std_logic_vector(255 downto 0);  
-    -- Address used to select a query descriptor
+    signal query_descriptor : descriptor_t;
     signal query_address : unsigned(9 downto 0) := (others => '0');
-    
-    type scan_state_t is (SCANNING, DRAINING, FINISHED);
+    signal template_descriptors : descriptor_array_t(0 to TEMPLATE_COUNT - 1);
+    signal template_nonzero : std_logic_vector(TEMPLATE_COUNT - 1 downto 0);
+    signal template_distances : distance_array_t(0 to TEMPLATE_COUNT - 1);
+
     signal scan_state : scan_state_t := SCANNING;
     signal scan_address : unsigned(9 downto 0) := (others => '0');
     signal read_address : unsigned(9 downto 0) := (others => '0');
     signal read_valid : std_logic := '0';
-    signal best_update_enable : std_logic;
-    signal template_nonzero : std_logic_vector(3 downto 0);
-    signal template_update_enable : std_logic_vector(3 downto 0);
     signal scan_done_reg : std_logic := '0';
-    subtype hamming_count_t is unsigned(8 downto 0);
-    
-    signal current_distance0 : hamming_count_t;
-    signal current_distance1 : hamming_count_t;
-    signal current_distance2 : hamming_count_t;
-    signal current_distance3 : hamming_count_t;
+    signal template_update_enable : std_logic_vector(TEMPLATE_COUNT - 1 downto 0);
 
-    -- Best results from each template memory
-    signal best_distance0_int : std_logic_vector(8 downto 0);
-    signal best_distance1_int : std_logic_vector(8 downto 0);
-    signal best_distance2_int : std_logic_vector(8 downto 0);
-    signal best_distance3_int : std_logic_vector(8 downto 0);
-    
-    signal best_index0_int : std_logic_vector(9 downto 0);
-    signal best_index1_int : std_logic_vector(9 downto 0);
-    signal best_index2_int : std_logic_vector(9 downto 0);
-    signal best_index3_int : std_logic_vector(9 downto 0);
-    
-    -- Overall best result
-    signal global_best_distance : std_logic_vector(8 downto 0);
-    signal global_best_template : std_logic_vector(1 downto 0);
-    signal global_best_index : std_logic_vector(9 downto 0);
-    
-    -- Returns 1 if any bit in the descriptor is 1
-    function has_one(v : std_logic_vector)
-        return std_logic is
+    signal best_distances : std_logic_vector(TEMPLATE_COUNT * 9 - 1 downto 0);
+    signal best_indices : std_logic_vector(TEMPLATE_COUNT * 10 - 1 downto 0);
+    signal global_best_distance_int : std_logic_vector(8 downto 0);
+    signal global_best_template_int : std_logic_vector(3 downto 0);
+    signal global_best_index_int : std_logic_vector(9 downto 0);
 
+    function has_one(value : std_logic_vector) return std_logic is
         variable result : std_logic := '0';
-
     begin
-        for i in v'range loop
-            result := result or v(i);
+        for i in value'range loop
+            result := result or value(i);
         end loop;
-
         return result;
     end function;
-
-
-
 begin
-
-    ------------------------------------------------
-    -- Instantiate the four template memories
-    ------------------------------------------------
-    query_inst : entity work.template_rom
+    nordjylland_query_rom : entity work.template_rom
         generic map (
-            ADDR_W    => 10,
+            ADDR_W => 10,
             INIT_FILE => "../../../../../templates/Nordjylland.mem"
         )
         port map (
-            clk  => clk,
+            clk => clk,
             addr => query_address,
             dout => query_descriptor
         );
-        
-    templates_inst : entity work.template_store_4
 
-    generic map (
-        ADDR_W => 10,
+    borreholm_rom : entity work.template_rom
+        generic map (ADDR_W => 10, INIT_FILE => "../../../../../templates/borreholm.mem")
+        port map (clk => clk, addr => scan_address, dout => template_descriptors(0));
+    dory_rom : entity work.template_rom
+        generic map (ADDR_W => 10, INIT_FILE => "../../../../../templates/dory.mem")
+        port map (clk => clk, addr => scan_address, dout => template_descriptors(1));
+    hals_rom : entity work.template_rom
+        generic map (ADDR_W => 10, INIT_FILE => "../../../../../templates/hals.mem")
+        port map (clk => clk, addr => scan_address, dout => template_descriptors(2));
+    kridt_rom : entity work.template_rom
+        generic map (ADDR_W => 10, INIT_FILE => "../../../../../templates/Kridt.mem")
+        port map (clk => clk, addr => scan_address, dout => template_descriptors(3));
+    livoe_rom : entity work.template_rom
+        generic map (ADDR_W => 10, INIT_FILE => "../../../../../templates/livoe.mem")
+        port map (clk => clk, addr => scan_address, dout => template_descriptors(4));
+    lundoe_rom : entity work.template_rom
+        generic map (ADDR_W => 10, INIT_FILE => "../../../../../templates/lundoe.mem")
+        port map (clk => clk, addr => scan_address, dout => template_descriptors(5));
+    testcenter_rom : entity work.template_rom
+        generic map (ADDR_W => 10, INIT_FILE => "../../../../../templates/testcenter.mem")
+        port map (clk => clk, addr => scan_address, dout => template_descriptors(6));
+    that_place_you_know_rom : entity work.template_rom
+        generic map (ADDR_W => 10, INIT_FILE => "../../../../../templates/ThatPlaceYouKnow.mem")
+        port map (clk => clk, addr => scan_address, dout => template_descriptors(7));
 
-        TEMPLATE0_FILE => "../../../../../templates/Egholm.mem",
-        TEMPLATE1_FILE => "../../../../../templates/Nordjylland.mem",
-        TEMPLATE2_FILE => "../../../../../templates/Kridt.mem",
-        TEMPLATE3_FILE => "../../../../../templates/ThatPlaceYouKnow.mem"
-    )
+    template_nonzero(0) <= has_one(template_descriptors(0));
+    template_nonzero(1) <= has_one(template_descriptors(1));
+    template_nonzero(2) <= has_one(template_descriptors(2));
+    template_nonzero(3) <= has_one(template_descriptors(3));
+    template_nonzero(4) <= has_one(template_descriptors(4));
+    template_nonzero(5) <= has_one(template_descriptors(5));
+    template_nonzero(6) <= has_one(template_descriptors(6));
+    template_nonzero(7) <= has_one(template_descriptors(7));
 
-    port map (
-        clk => clk,
-        addr => scan_address,
+    distance_units : for template_id in 0 to TEMPLATE_COUNT - 1 generate
+        distance_unit : entity work.hamming_distance_unit
+            port map (
+                descriptor_a => template_descriptors(template_id),
+                descriptor_b => query_descriptor,
+                distance => template_distances(template_id)
+            );
+    end generate;
 
-        descriptor0 => descriptor0,
-        descriptor1 => descriptor1,
-        descriptor2 => descriptor2,
-        descriptor3 => descriptor3
-    );
+    best_units : for template_id in 0 to TEMPLATE_COUNT - 1 generate
+        template_update_enable(template_id) <=
+            '1' when read_valid = '1'
+                 and scan_state /= FINISHED
+                 and template_nonzero(template_id) = '1'
+            else '0';
 
-    distance_unit0 : entity work.hamming_distance_unit
-        port map (
-            descriptor_a => descriptor0,
-            descriptor_b => query_descriptor,
-            distance => current_distance0
-        );
-
-    distance_unit1 : entity work.hamming_distance_unit
-        port map (
-            descriptor_a => descriptor1,
-            descriptor_b => query_descriptor,
-            distance => current_distance1
-        );
-
-    distance_unit2 : entity work.hamming_distance_unit
-        port map (
-            descriptor_a => descriptor2,
-            descriptor_b => query_descriptor,
-            distance => current_distance2
-        );
-
-    distance_unit3 : entity work.hamming_distance_unit
-        port map (
-            descriptor_a => descriptor3,
-            descriptor_b => query_descriptor,
-            distance => current_distance3
-        );
-
-    best_update_enable <= '1' when read_valid = '1' and scan_state /= FINISHED else '0';
-    template_nonzero(0) <= has_one(descriptor0);
-    template_nonzero(1) <= has_one(descriptor1);
-    template_nonzero(2) <= has_one(descriptor2);
-    template_nonzero(3) <= has_one(descriptor3);
-
-    template_update_enable(0) <= best_update_enable and template_nonzero(0);
-    template_update_enable(1) <= best_update_enable and template_nonzero(1);
-    template_update_enable(2) <= best_update_enable and template_nonzero(2);
-    template_update_enable(3) <= best_update_enable and template_nonzero(3);
-
-    best_unit0 : entity work.best_distance_unit
-        port map (
-            clk => clk,
-            enable => template_update_enable(0),
-            distance_in => current_distance0,
-            index_in => read_address,
-            best_distance => best_distance0_int,
-            best_index => best_index0_int
-        );
-
-    best_unit1 : entity work.best_distance_unit
-        port map (
-            clk => clk,
-            enable => template_update_enable(1),
-            distance_in => current_distance1,
-            index_in => read_address,
-            best_distance => best_distance1_int,
-            best_index => best_index1_int
-        );
-
-    best_unit2 : entity work.best_distance_unit
-        port map (
-            clk => clk,
-            enable => template_update_enable(2),
-            distance_in => current_distance2,
-            index_in => read_address,
-            best_distance => best_distance2_int,
-            best_index => best_index2_int
-        );
-
-    best_unit3 : entity work.best_distance_unit
-        port map (
-            clk => clk,
-            enable => template_update_enable(3),
-            distance_in => current_distance3,
-            index_in => read_address,
-            best_distance => best_distance3_int,
-            best_index => best_index3_int
-        );
-        
-    ------------------------------------------------
-    -- Compare the best results from all templates
-    ------------------------------------------------
+        best_unit : entity work.best_distance_unit
+            port map (
+                clk => clk,
+                enable => template_update_enable(template_id),
+                distance_in => template_distances(template_id),
+                index_in => read_address,
+                best_distance => best_distances((template_id + 1) * 9 - 1 downto template_id * 9),
+                best_index => best_indices((template_id + 1) * 10 - 1 downto template_id * 10)
+            );
+    end generate;
 
     best_selector_inst : entity work.best_template_selector
+        generic map (
+            TEMPLATE_COUNT => TEMPLATE_COUNT,
+            TEMPLATE_ID_WIDTH => 4
+        )
+        port map (
+            best_distances => best_distances,
+            best_indices => best_indices,
+            global_best_distance => global_best_distance_int,
+            global_best_template => global_best_template_int,
+            global_best_index => global_best_index_int
+        );
 
-    port map (
-
-        -- Four minimum distances
-        best_distance0 => best_distance0_int,
-        best_distance1 => best_distance1_int,
-        best_distance2 => best_distance2_int,
-        best_distance3 => best_distance3_int,
-
-        -- Four corresponding descriptor indices
-        best_index0 => best_index0_int,
-        best_index1 => best_index1_int,
-        best_index2 => best_index2_int,
-        best_index3 => best_index3_int,
-
-        -- Overall best result
-        global_best_distance => global_best_distance,
-        global_best_template => global_best_template,
-        global_best_index => global_best_index
-
-    );
-        
-    -- Connect internal best results to top-level outputs
-    best_distance0 <= best_distance0_int;
-    best_distance1 <= best_distance1_int;
-    best_distance2 <= best_distance2_int;
-    best_distance3 <= best_distance3_int;
-    
-    best_index0 <= best_index0_int;
-    best_index1 <= best_index1_int;
-    best_index2 <= best_index2_int;
-    best_index3 <= best_index3_int;
-
-    nonzero_flags <= template_nonzero;
-
+    global_best_distance <= global_best_distance_int;
+    global_best_template <= global_best_template_int;
+    global_best_index <= global_best_index_int;
     scan_done <= scan_done_reg;
+
     scan_process : process(clk)
     begin
         if rising_edge(clk) then
@@ -250,18 +145,17 @@ begin
                 when SCANNING =>
                     read_address <= scan_address;
                     read_valid <= '1';
-                    if scan_address = to_unsigned(1023, scan_address'length) then
-                        scan_state <= DRAINING;
+                    -- Finish after the last synchronous ROM result has been consumed.
+                    if read_valid = '1' and read_address = to_unsigned(1023, read_address'length) then
+                        scan_done_reg <= '1';
+                        scan_state <= FINISHED;
                     else
                         scan_address <= scan_address + 1;
                     end if;
-                when DRAINING =>
-                    scan_done_reg <= '1';
-                    scan_state <= FINISHED;
+
                 when FINISHED =>
                     null;
             end case;
         end if;
     end process;
-
 end architecture rtl;
