@@ -46,7 +46,7 @@ if { [string first $scripts_vivado_version $current_vivado_version] == -1 } {
 
 # The design that will be created by this Tcl script contains the following 
 # module references:
-# rbrief, patch_reader
+# rbrief, patch_reader, matcher
 
 # Please add the sources of those modules before sourcing this Tcl script.
 
@@ -168,6 +168,7 @@ if { $bCheckModules == 1 } {
    set list_check_mods "\ 
 rbrief\
 patch_reader\
+matcher\
 "
 
    set list_mods_missing ""
@@ -233,14 +234,6 @@ proc create_root_design { parentCell } {
   set DDR [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:ddrx_rtl:1.0 DDR ]
 
   set FIXED_IO [ create_bd_intf_port -mode Master -vlnv xilinx.com:display_processing_system7:fixedio_rtl:1.0 FIXED_IO ]
-
-  set btns_5bits [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:gpio_rtl:1.0 btns_5bits ]
-
-  set btns_5bits_0 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:gpio_rtl:1.0 btns_5bits_0 ]
-
-  set btns_5bits_1 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:gpio_rtl:1.0 btns_5bits_1 ]
-
-  set btns_5bits_2 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:gpio_rtl:1.0 btns_5bits_2 ]
 
 
   # Create ports
@@ -579,6 +572,17 @@ proc create_root_design { parentCell } {
   ] $axi_gpio_0
 
 
+  # Create instance: matcher_0, and set properties
+  set block_name matcher
+  set block_cell_name matcher_0
+  if { [catch {set matcher_0 [create_bd_cell -type module -reference $block_name $block_cell_name] } errmsg] } {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2095 -severity "ERROR" "Unable to add referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
+     return 1
+   } elseif { $matcher_0 eq "" } {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2096 -severity "ERROR" "Unable to referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
+     return 1
+   }
+  
   # Create interface connections
   connect_bd_intf_net -intf_net axi_datamover_0_M_AXIS_MM2S [get_bd_intf_pins axi_datamover_0/M_AXIS_MM2S] [get_bd_intf_pins rbrief_0/s_axis_pix]
   connect_bd_intf_net -intf_net axi_datamover_0_M_AXIS_MM2S_STS [get_bd_intf_pins axi_datamover_0/M_AXIS_MM2S_STS] [get_bd_intf_pins patch_reader_0/s_axis_sts]
@@ -589,17 +593,17 @@ proc create_root_design { parentCell } {
   connect_bd_intf_net -intf_net axi_mem_intercon_M00_AXI [get_bd_intf_pins axi_mem_intercon/M00_AXI] [get_bd_intf_pins processing_system7_0/S_AXI_HP0]
   connect_bd_intf_net -intf_net axi_smc_M00_AXI [get_bd_intf_pins axi_smc/M00_AXI] [get_bd_intf_pins axi_dma_0/S_AXI_LITE]
   connect_bd_intf_net -intf_net axi_smc_M01_AXI [get_bd_intf_pins axi_smc/M01_AXI] [get_bd_intf_pins axi_gpio_0/S_AXI]
+  connect_bd_intf_net -intf_net matcher_0_m_axis_match [get_bd_intf_pins matcher_0/m_axis_match] [get_bd_intf_pins axi_dma_0/S_AXIS_S2MM]
   connect_bd_intf_net -intf_net patch_reader_0_m_axis_cmd [get_bd_intf_pins patch_reader_0/m_axis_cmd] [get_bd_intf_pins axi_datamover_0/S_AXIS_MM2S_CMD]
   connect_bd_intf_net -intf_net patch_reader_0_m_axis_kp [get_bd_intf_pins patch_reader_0/m_axis_kp] [get_bd_intf_pins rbrief_0/s_axis_kp]
   connect_bd_intf_net -intf_net processing_system7_0_DDR [get_bd_intf_ports DDR] [get_bd_intf_pins processing_system7_0/DDR]
   connect_bd_intf_net -intf_net processing_system7_0_FIXED_IO [get_bd_intf_ports FIXED_IO] [get_bd_intf_pins processing_system7_0/FIXED_IO]
   connect_bd_intf_net -intf_net processing_system7_0_M_AXI_GP0 [get_bd_intf_pins processing_system7_0/M_AXI_GP0] [get_bd_intf_pins axi_smc/S00_AXI]
-  connect_bd_intf_net -intf_net rbrief_0_m_axis_desc [get_bd_intf_pins rbrief_0/m_axis_desc] [get_bd_intf_pins axi_dma_0/S_AXIS_S2MM]
+  connect_bd_intf_net -intf_net rbrief_0_m_axis_desc [get_bd_intf_pins rbrief_0/m_axis_desc] [get_bd_intf_pins matcher_0/s_axis_desc]
 
   # Create port connections
   connect_bd_net -net processing_system7_0_FCLK_CLK0  [get_bd_pins processing_system7_0/FCLK_CLK0] \
   [get_bd_pins axi_datamover_0/m_axis_mm2s_cmdsts_aclk] \
-  [get_bd_pins patch_reader_0/aclk] \
   [get_bd_pins rst_ps7_0_100M/slowest_sync_clk] \
   [get_bd_pins processing_system7_0/M_AXI_GP0_ACLK] \
   [get_bd_pins axi_smc/aclk] \
@@ -609,27 +613,30 @@ proc create_root_design { parentCell } {
   [get_bd_pins processing_system7_0/S_AXI_HP0_ACLK] \
   [get_bd_pins axi_mem_intercon/M00_ACLK] \
   [get_bd_pins axi_mem_intercon/ACLK] \
-  [get_bd_pins rbrief_0/aclk] \
   [get_bd_pins axi_dma_0/m_axi_s2mm_aclk] \
   [get_bd_pins axi_dma_0/m_axi_mm2s_aclk] \
   [get_bd_pins axi_mem_intercon/S01_ACLK] \
   [get_bd_pins axi_mem_intercon/S02_ACLK] \
-  [get_bd_pins axi_gpio_0/s_axi_aclk]
+  [get_bd_pins axi_gpio_0/s_axi_aclk] \
+  [get_bd_pins rbrief_0/aclk] \
+  [get_bd_pins patch_reader_0/aclk] \
+  [get_bd_pins matcher_0/aclk]
   connect_bd_net -net processing_system7_0_FCLK_RESET0_N  [get_bd_pins processing_system7_0/FCLK_RESET0_N] \
   [get_bd_pins rst_ps7_0_100M/ext_reset_in]
   connect_bd_net -net rst_ps7_0_100M_peripheral_aresetn  [get_bd_pins rst_ps7_0_100M/peripheral_aresetn] \
   [get_bd_pins axi_datamover_0/m_axis_mm2s_cmdsts_aresetn] \
-  [get_bd_pins patch_reader_0/aresetn] \
   [get_bd_pins axi_dma_0/axi_resetn] \
   [get_bd_pins axi_smc/aresetn] \
   [get_bd_pins axi_datamover_0/m_axi_mm2s_aresetn] \
   [get_bd_pins axi_mem_intercon/S00_ARESETN] \
   [get_bd_pins axi_mem_intercon/M00_ARESETN] \
   [get_bd_pins axi_mem_intercon/ARESETN] \
-  [get_bd_pins rbrief_0/aresetn] \
   [get_bd_pins axi_mem_intercon/S01_ARESETN] \
   [get_bd_pins axi_mem_intercon/S02_ARESETN] \
-  [get_bd_pins axi_gpio_0/s_axi_aresetn]
+  [get_bd_pins axi_gpio_0/s_axi_aresetn] \
+  [get_bd_pins rbrief_0/aresetn] \
+  [get_bd_pins patch_reader_0/aresetn] \
+  [get_bd_pins matcher_0/aresetn]
 
   # Create address segments
   assign_bd_address -offset 0x40400000 -range 0x00010000 -target_address_space [get_bd_addr_spaces processing_system7_0/Data] [get_bd_addr_segs axi_dma_0/S_AXI_LITE/Reg] -force

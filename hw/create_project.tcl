@@ -29,6 +29,9 @@ if {$zed_board eq ""} {
 set src_files [glob -nocomplain -directory $src_dir *.vhd]
 if {[llength $src_files] > 0} { add_files -fileset sources_1 $src_files }
 
+set mem_files [glob -nocomplain -directory [file join $script_dir shared_mem] *.mem]
+if {[llength $mem_files] > 0} { add_files -fileset sources_1 $mem_files }
+
 set sim_files [glob -nocomplain -directory $sim_dir *.vhd *.txt]
 if {[llength $sim_files] > 0} { add_files -fileset sim_1 $sim_files }
 
