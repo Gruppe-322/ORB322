@@ -1,13 +1,11 @@
 /*
- * Test af attitude-koden i oFAST.cpp - uden FPGA og uden board.
+ * Test af attitude-koden i orb_run - uden FPGA og uden board.
  *
- * Kompilér på boardet (eller en Linux-PC):
- *   g++ -O2 -Wall -Wextra test_attitude.cpp -o test_attitude -I/usr/include/opencv4 \
- *       -lopencv_core -lopencv_imgproc -lopencv_imgcodecs -lopencv_features2d
- * Kør:
- *   ./test_attitude
+ * Kompilér og kør på boardet (eller en Linux-PC):
+ *   make test
  *
- * Filen inkluderer oFAST.cpp direkte, så det er præcis de samme funktioner der testes.
+ * Testen linkes med de samme filer som orb_run (undtagen main.cpp og fpga.cpp),
+ * så det er præcis de samme funktioner der testes.
  * Tre tilfælde hvor det rigtige svar er kendt:
  *   1. Nordjyland.png        - kamera lige ned over billedets midte     -> 0 grader fra nadir
  *   2. Nordjyland_180.png    - samme, men kameraet drejet 180 grader    -> 0 grader, x-akse mod vest
@@ -15,9 +13,13 @@
  *                              -> 50 grader, og kameraets akser skal være dem simulatoren brugte
  * Plus: støj på pixel-positionerne, kun 2 landmarks, og ét forkert landmark (RANSAC).
  */
-#define main ofast_main
-#include "oFAST.cpp"
-#undef main
+#include <stdio.h>
+#include <math.h>
+#include <opencv2/core.hpp>
+
+#include "config.h"
+#include "templates.h"
+#include "attitude.h"
 
 static int failures = 0;
 
@@ -42,9 +44,9 @@ static Landmark make_landmark(int id, double x, double y)
     return lm;
 }
 
-/* Templates' rigtige centre i Nordjyland.png (cv::matchTemplate, se TEMPLATE_LAT/LON) */
-static const double TRUE_X[N_TEMPLATES] = {852.5, 424.0, 2736.5, 2152.0, 586.0, 662.5, 189.0, 887.0};
-static const double TRUE_Y[N_TEMPLATES] = {1732.0, 2255.5, 1727.0, 1517.0, 2066.5, 2849.0, 1478.5, 1724.0};
+/* Templates' rigtige centre i Nordjyland.png (cv::matchTemplate, se templates.cpp) */
+static const double TRUE_X[N_TEMPLATES] = {852.5, 424.0, 2736.5, 2152.0, 586.0, 662.5, 189.0};
+static const double TRUE_Y[N_TEMPLATES] = {1732.0, 2255.5, 1727.0, 1517.0, 2066.5, 2849.0, 1478.5};
 
 /* Øst-retning i ECEF ved (bredde, længde) */
 static Vec3 local_east_ecef(double lat_deg, double lon_deg)
@@ -83,7 +85,7 @@ static void test_nordjyland(bool rotated_180)
     Mat3 A{};
     double nadir = 0;
     bool ok = estimate_attitude(lms, setup, A, nadir);
-    check(ok, "attitude beregnet med alle 8 templates");
+    check(ok, "attitude beregnet med alle templates");
     if (!ok)
         return;
     print_result(A, nadir);
@@ -135,9 +137,9 @@ static std::vector<Landmark> sim_landmarks(double noise_px, int skip_after)
     for (int t = 0; t < N_TEMPLATES && (int)lms.size() < skip_after; t++)
     {
         double col, row;
-        if (!project_sim(latlon_to_ecef(TEMPLATE_LAT[t], TEMPLATE_LON[t], 0.0), col, row))
+        if (!project_sim(latlon_to_ecef(TEMPLATES[t].lat, TEMPLATES[t].lon, 0.0), col, row))
         {
-            printf("  %s er uden for det simulerede billede\n", TEMPLATE_NAMES[t]);
+            printf("  %s er uden for det simulerede billede\n", TEMPLATES[t].name);
             continue;
         }
         col += rng.gaussian(noise_px);
@@ -153,7 +155,7 @@ static void test_simulated(void)
     AttitudeSetup setup = sim_setup();
     std::vector<Landmark> lms = sim_landmarks(0.0, N_TEMPLATES);
     for (const Landmark &lm : lms)
-        printf("  %-18s ses i pixel (%d, %d)\n", TEMPLATE_NAMES[lm.id], lm.center.x, lm.center.y);
+        printf("  %-18s ses i pixel (%d, %d)\n", TEMPLATES[lm.id].name, lm.center.x, lm.center.y);
 
     Mat3 A{};
     double nadir = 0;

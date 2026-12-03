@@ -49,7 +49,8 @@ begin
             end if;
             query_valid <= '1'; tick; query_valid <= '0';
             x <= (others => '0'); y <= (others => '0');
-            for cycle in 1 to 1024 loop
+            -- 1024 ROM reads + 2 clocks distance pipeline + 3 clocks template selection
+            for cycle in 1 to 1029 loop
                 tick;
                 assert valid = '0' and query_ready = '0'
                     report "Scan completed before final ROM address" severity failure;

@@ -16,12 +16,15 @@ ORB322/
 └── assets/                    Test images
     └── templates/             Test reference images
 ├── sw/                        Software – reference models
+│   └── hdmi/                  HDMI board programs (show a picture on the screen)
 └── hw/                        Hardware (Vivado)
     ├── create_project.tcl     Creates the Vivado project from the files below
     ├── shared_sources/        VHDL design files (.vhd)
     ├── shared_sims/           Testbenches and test data (.vhd, .txt)
     ├── shared_constraints/    Pin and timing constraints (.xdc)
     ├── shared_bd/             Block designs exported as .tcl
+    ├── hdmi/                  HDMI output: VHDL, testbenches, pins, hdmi_out.tcl
+    │                          (see hw/hdmi/README.md)
     └── build/                 Generated Vivado project (NOT in Git)
 ```
 

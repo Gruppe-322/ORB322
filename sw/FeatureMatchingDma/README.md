@@ -19,7 +19,7 @@ The result consists of five little-endian 32-bit words:
 | 12 | Hamming distance, 0..256; smaller is better |
 | 16 | Descriptor index within the winning template |
 
-The query index is control metadata, not part of this result packet. Template IDs are `0=borreholm`, `1=dory`, `2=hals`, `3=Kridt`, `4=livoe`, `5=lundoe`, `6=testcenter`, `7=ThatPlaceYouKnow`.
+The query index is control metadata, not part of this result packet. Template IDs are `0=borreholm`, `1=dory`, `2=hals`, `3=Kridt`, `4=livoe`, `5=lundoe`, `6=testcenter`. (`ThatPlaceYouKnow` was removed: same place as borreholm.)
 
 ## Build the FPGA project
 
