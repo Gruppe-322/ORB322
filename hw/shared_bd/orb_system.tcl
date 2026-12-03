@@ -251,6 +251,7 @@ proc create_hier_cell_hdmi_out { parentCell nameHier } {
   # Create pins
   create_bd_pin -dir I -type clk aclk
   create_bd_pin -dir I -type rst aresetn
+  create_bd_pin -dir O -type clk mem_clk
   create_bd_pin -dir O hdmi_clk
   create_bd_pin -dir O -from 15 -to 0 hdmi_d
   create_bd_pin -dir O hdmi_hsync
@@ -301,14 +302,24 @@ proc create_hier_cell_hdmi_out { parentCell nameHier } {
   set clk_wiz [ create_bd_cell -type ip -vlnv xilinx.com:ip:clk_wiz:6.0 clk_wiz ]
   set_property -dict [list \
     CONFIG.CLKOUT1_REQUESTED_OUT_FREQ {148.500} \
-    CONFIG.CLKOUT2_REQUESTED_OUT_FREQ {148.500} \
-    CONFIG.CLKOUT2_REQUESTED_PHASE {180} \
-    CONFIG.CLKOUT2_USED {true} \
-    CONFIG.NUM_OUT_CLKS {2} \
+    CONFIG.NUM_OUT_CLKS {1} \
     CONFIG.PRIM_IN_FREQ {100.000} \
     CONFIG.PRIM_SOURCE {No_buffer} \
   ] $clk_wiz
 
+
+  # Create instance: clk_wiz_mem, and set properties
+  set clk_wiz_mem [ create_bd_cell -type ip -vlnv xilinx.com:ip:clk_wiz:6.0 clk_wiz_mem ]
+  set_property -dict [list \
+    CONFIG.CLKOUT1_REQUESTED_OUT_FREQ {150.000} \
+    CONFIG.NUM_OUT_CLKS {1} \
+    CONFIG.PRIM_IN_FREQ {100.000} \
+    CONFIG.PRIM_SOURCE {No_buffer} \
+  ] $clk_wiz_mem
+
+
+  # Create instance: rst_mem, and set properties
+  set rst_mem [ create_bd_cell -type ip -vlnv xilinx.com:ip:proc_sys_reset:5.0 rst_mem ]
 
   # Create instance: rst_invert, and set properties
   set rst_invert [ create_bd_cell -type ip -vlnv xilinx.com:ip:util_vector_logic:2.0 rst_invert ]
@@ -364,22 +375,14 @@ proc create_hier_cell_hdmi_out { parentCell nameHier } {
   connect_bd_net -net aclk_1  [get_bd_pins aclk] \
   [get_bd_pins axi_smc_hdmi/aclk] \
   [get_bd_pins axi_vdma/s_axi_lite_aclk] \
-  [get_bd_pins axi_vdma/m_axi_mm2s_aclk] \
-  [get_bd_pins axi_vdma/m_axis_mm2s_aclk] \
-  [get_bd_pins mem_intercon/ACLK] \
-  [get_bd_pins mem_intercon/S00_ACLK] \
-  [get_bd_pins mem_intercon/M00_ACLK] \
-  [get_bd_pins stream_fifo/s_axis_aclk] \
   [get_bd_pins axi_iic/s_axi_aclk] \
-  [get_bd_pins clk_wiz/clk_in1]
+  [get_bd_pins clk_wiz/clk_in1] \
+  [get_bd_pins clk_wiz_mem/clk_in1]
   connect_bd_net -net aresetn_1  [get_bd_pins aresetn] \
   [get_bd_pins axi_smc_hdmi/aresetn] \
   [get_bd_pins axi_vdma/axi_resetn] \
-  [get_bd_pins mem_intercon/ARESETN] \
-  [get_bd_pins mem_intercon/S00_ARESETN] \
-  [get_bd_pins mem_intercon/M00_ARESETN] \
-  [get_bd_pins stream_fifo/s_axis_aresetn] \
   [get_bd_pins axi_iic/s_axi_aresetn] \
+  [get_bd_pins rst_mem/ext_reset_in] \
   [get_bd_pins rst_invert/Op1]
   connect_bd_net -net axi_iic_iic2intc_irpt  [get_bd_pins axi_iic/iic2intc_irpt] \
   [get_bd_pins iic_irq]
@@ -387,19 +390,37 @@ proc create_hier_cell_hdmi_out { parentCell nameHier } {
   [get_bd_pins rst_pixel/slowest_sync_clk] \
   [get_bd_pins stream_fifo/m_axis_aclk] \
   [get_bd_pins video_out/pixel_clk]
-  connect_bd_net -net clk_wiz_clk_out2  [get_bd_pins clk_wiz/clk_out2] \
-  [get_bd_pins hdmi_clk]
   connect_bd_net -net clk_wiz_locked  [get_bd_pins clk_wiz/locked] \
   [get_bd_pins rst_pixel/dcm_locked]
+  connect_bd_net -net clk_wiz_mem_clk_out1  [get_bd_pins clk_wiz_mem/clk_out1] \
+  [get_bd_pins mem_clk] \
+  [get_bd_pins rst_mem/slowest_sync_clk] \
+  [get_bd_pins axi_vdma/m_axi_mm2s_aclk] \
+  [get_bd_pins axi_vdma/m_axis_mm2s_aclk] \
+  [get_bd_pins mem_intercon/ACLK] \
+  [get_bd_pins mem_intercon/S00_ACLK] \
+  [get_bd_pins mem_intercon/M00_ACLK] \
+  [get_bd_pins stream_fifo/s_axis_aclk]
+  connect_bd_net -net clk_wiz_mem_locked  [get_bd_pins clk_wiz_mem/locked] \
+  [get_bd_pins rst_mem/dcm_locked]
   connect_bd_net -net const_one_dout  [get_bd_pins const_one/dout] \
   [get_bd_pins rst_pixel/ext_reset_in] \
   [get_bd_pins rst_pixel/aux_reset_in]
   connect_bd_net -net const_zero_dout  [get_bd_pins const_zero/dout] \
   [get_bd_pins rst_pixel/mb_debug_sys_rst]
   connect_bd_net -net rst_invert_Res  [get_bd_pins rst_invert/Res] \
-  [get_bd_pins clk_wiz/reset]
+  [get_bd_pins clk_wiz/reset] \
+  [get_bd_pins clk_wiz_mem/reset]
+  connect_bd_net -net rst_mem_interconnect_aresetn  [get_bd_pins rst_mem/interconnect_aresetn] \
+  [get_bd_pins mem_intercon/ARESETN] \
+  [get_bd_pins mem_intercon/S00_ARESETN] \
+  [get_bd_pins mem_intercon/M00_ARESETN]
+  connect_bd_net -net rst_mem_peripheral_aresetn  [get_bd_pins rst_mem/peripheral_aresetn] \
+  [get_bd_pins stream_fifo/s_axis_aresetn]
   connect_bd_net -net rst_pixel_peripheral_aresetn  [get_bd_pins rst_pixel/peripheral_aresetn] \
   [get_bd_pins video_out/resetn]
+  connect_bd_net -net video_out_hdmi_clk  [get_bd_pins video_out/hdmi_clk] \
+  [get_bd_pins hdmi_clk]
   connect_bd_net -net video_out_hsync  [get_bd_pins video_out/hsync] \
   [get_bd_pins hdmi_hsync]
   connect_bd_net -net video_out_locked  [get_bd_pins video_out/locked] \
@@ -861,6 +882,8 @@ proc create_root_design { parentCell } {
   [get_bd_ports hdmi_led_locked]
   connect_bd_net -net hdmi_out_led_underflow  [get_bd_pins hdmi_out/led_underflow] \
   [get_bd_ports hdmi_led_underflow]
+  connect_bd_net -net hdmi_out_mem_clk  [get_bd_pins hdmi_out/mem_clk] \
+  [get_bd_pins processing_system7_0/S_AXI_HP1_ACLK]
   connect_bd_net -net processing_system7_0_FCLK_CLK0  [get_bd_pins processing_system7_0/FCLK_CLK0] \
   [get_bd_pins axi_datamover_0/m_axis_mm2s_cmdsts_aclk] \
   [get_bd_pins patch_reader_0/aclk] \
@@ -880,8 +903,7 @@ proc create_root_design { parentCell } {
   [get_bd_pins axi_mem_intercon/S01_ACLK] \
   [get_bd_pins axi_mem_intercon/S02_ACLK] \
   [get_bd_pins axi_gpio_0/s_axi_aclk] \
-  [get_bd_pins hdmi_out/aclk] \
-  [get_bd_pins processing_system7_0/S_AXI_HP1_ACLK]
+  [get_bd_pins hdmi_out/aclk]
   connect_bd_net -net processing_system7_0_FCLK_RESET0_N  [get_bd_pins processing_system7_0/FCLK_RESET0_N] \
   [get_bd_pins rst_ps7_0_100M/ext_reset_in]
   connect_bd_net -net rst_ps7_0_100M_peripheral_aresetn  [get_bd_pins rst_ps7_0_100M/peripheral_aresetn] \

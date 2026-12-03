@@ -133,7 +133,8 @@ to change the resolution:
 |---|---|
 | `processing_system7_0` | **S_AXI_HP1** turned on. `hdmi_out` reads the picture through HP1; HP0 stays for the ORB DMA/DataMover. |
 | `axi_smc` | One more master port (M01) → `hdmi_out/S_AXI` |
-| `FCLK_CLK0` (100 MHz) | → `hdmi_out/aclk` and `S_AXI_HP1_ACLK` |
+| `FCLK_CLK0` (100 MHz) | → `hdmi_out/aclk` (registers) |
+| `hdmi_out/mem_clk` (150 MHz) | → `S_AXI_HP1_ACLK` (picture reads) |
 | `rst_ps7_0_100M/peripheral_aresetn` | → `hdmi_out/aresetn` |
 | New ports | `hdmi_clk`, `hdmi_d[15:0]`, `hdmi_hsync`, `hdmi_vsync`, `hdmi_de`, `hdmi_iic`, `hdmi_led_locked`, `hdmi_led_underflow` |
 | Addresses | VDMA `0x43000000`, IIC `0x41600000` (ORB's AXI DMA stays at `0x40400000`) |
@@ -144,14 +145,25 @@ The addresses are the same as in the standalone design, so `show_png`,
 **Resolution.** `hdmi_out` is 1920 × 1080 at 60 Hz by default (`HDMI_RES` at
 the top of `hdmi_out.tcl`; for 1280 × 720 set it to `720` and add the block again, see above). For 1080p the pixel
 clock is 148.5 MHz and the VDMA is 64 bits wide (2 pixels per beat), because
-one 32-bit pixel per beat at 100 MHz is too slow. `hdmi_show.sh` uses 1080p by
+one 32-bit pixel per beat at 100 MHz is too slow. The picture reads (VDMA
+memory side, `mem_intercon`, HP1) run at 150 MHz from `clk_wiz_mem`: 1080p60
+needs about 500 MB/s, and at 100 MHz the HP port did not always keep up while
+ORB used the DDR. `hdmi_show.sh` uses 1080p by
 default (`sh hdmi_show.sh picture.png 720p` for a 720p bitstream). The
 standalone design keeps 720p: the VHDL generics default to 720p / 1 pixel per beat.
 
 Inside `hdmi_out`: `axi_smc_hdmi` (splits the registers between VDMA and IIC),
 `axi_vdma`, `mem_intercon` (AXI4 → AXI3 for the HP port), `stream_fifo`,
-`clk_wiz`, `rst_invert`, `rst_pixel`, `const_one`, `const_zero`, `video_out`
+`clk_wiz` (pixel clock), `clk_wiz_mem` (150 MHz memory clock), `rst_invert`,
+`rst_pixel`, `rst_mem`, `const_one`, `const_zero`, `video_out`
 (`video_stream_out`) and `axi_iic`.
+
+The HDMI clock pin is driven by an ODDR in `video_stream_out` (the pixel clock
+inverted, in the I/O pad), and data, syncs and DE come from registers in the
+I/O pads (`hdmi.xdc`). So clock and data leave the FPGA with the same fixed
+delay in every build, and the ADV7511 samples in the middle of each pixel.
+Before, the clock pin was driven through normal routing from a 180° clock,
+which at 1080p gave a picture that blinked in some builds and not in others.
 
 ### Memory
 

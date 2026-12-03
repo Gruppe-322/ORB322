@@ -37,6 +37,8 @@
 library IEEE;
 use IEEE.STD_LOGIC_1164.ALL;
 use IEEE.NUMERIC_STD.ALL;
+library UNISIM;
+use UNISIM.VComponents.all;
 
 entity video_stream_out is
     Generic (
@@ -59,6 +61,10 @@ entity video_stream_out is
         hsync        : out STD_LOGIC;
         vsync        : out STD_LOGIC;
         video_active : out STD_LOGIC;
+        -- clock for the ADV7511 clock pin: pixel_clk inverted, made by an ODDR in
+        -- the I/O pad, so it has the same fixed delay as the data and its rising
+        -- edge is in the middle of each pixel (needed at 148.5 MHz / 1080p).
+        hdmi_clk     : out STD_LOGIC;
 
         -- status LEDs
         locked    : out STD_LOGIC;   -- picture aligned to the timing
@@ -97,6 +103,13 @@ architecture Behavioral of video_stream_out is
     signal active_r, hsync_r, vsync_r   : STD_LOGIC := '0';
 
 begin
+
+    -- Forward the pixel clock to the pin through an ODDR: low after the rising
+    -- edge, high after the falling edge = pixel_clk shifted 180 degrees.
+    clk_forward : ODDR
+        generic map (DDR_CLK_EDGE => "OPPOSITE_EDGE", INIT => '0', SRTYPE => "SYNC")
+        port map (Q => hdmi_clk, C => pixel_clk, CE => '1',
+                  D1 => '0', D2 => '1', R => '0', S => '0');
 
     assert PIXELS_PER_BEAT = 1 or PIXELS_PER_BEAT = 2
         report "video_stream_out: PIXELS_PER_BEAT must be 1 or 2" severity failure;
