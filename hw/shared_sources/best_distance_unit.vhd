@@ -7,7 +7,7 @@ entity best_distance_unit is
         DIST_W    : positive := 9;     -- bits in a distance (9 holds 0..511)
         INDEX_W   : positive := 10;    -- bits in the index (1024 descriptors)
         PAYLOAD_W : positive := 1;     -- bits of extra data stored with the best
-        THRESHOLD : natural  := 256    -- largest distance we accept
+        THRESHOLD : natural  := 256    -- largest distance we accept. Legacy generic, this is peformed on PS. Set to max
     );
     port (
         clk           : in  std_logic;
