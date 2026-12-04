@@ -75,4 +75,5 @@
 /* Standard-position (Nordjyland.png). Kan overskrives fra kommandolinjen, se main.cpp. */
 #define SAT_POS_LA 57.047918     /* satellittens fodpunkt (bredde) [grader, WGS84] */
 #define SAT_POS_LO 9.918557      /* satellittens fodpunkt (længde) [grader, WGS84] */
-#define SAT_ALTITUDE_M 550000.0  /* højde over WGS84-ellipsoiden [m] */
+#define SAT_ALTITUDE_M 550000.0  /* højde over jordoverfladen (kuglen) [m] */
+#define EARTH_RADIUS_M 6371000.0 /* R i kugle-tilnærmelsen af Jorden [m] (middelradius) */

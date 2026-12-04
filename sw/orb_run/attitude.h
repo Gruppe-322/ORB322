@@ -20,18 +20,17 @@ struct CameraParams
 struct AttitudeSetup
 {
     CameraParams cam;
-    Vec3 P_sat;      /* satellittens position i ECEF [m] */
-    Vec3 nadir_ecef; /* enhedsvektor lige ned under satellitten */
+    Vec3 P_sat; /* satellittens position i ECEF [m]. Nadir = -P_sat / |P_sat| */
 };
 
-/* (bredde, længde, højde over WGS84-ellipsoiden) -> ECEF-position [m] */
+/* (bredde, længde, højde over kuglen) -> ECEF-position [m], kugle med radius EARTH_RADIUS_M:
+ *   X = (R+h) cos(phi) cos(lambda),  Y = (R+h) cos(phi) sin(lambda),  Z = (R+h) sin(phi) */
 Vec3 latlon_to_ecef(double lat_deg, double lon_deg, double height_m = 0.0);
 
-/* Lodret op (ellipsoidens normal) ved (bredde, længde), som enhedsvektor i ECEF.
- * Nadir = minus denne. Det er samme definition af nadir som i simulatoren. */
-Vec3 local_up_ecef(double lat_deg, double lon_deg);
+/* Nadir-vektoren n = -P_sat / |P_sat| (mod Jordens centrum) */
+Vec3 nadir_from_position(const Vec3 &P_sat);
 
-/* Opsætning for en satellit med fodpunkt (lat, lon) og højden alt_m over ellipsoiden */
+/* Opsætning for en satellit med fodpunkt (lat, lon) og højden alt_m over kuglen */
 AttitudeSetup attitude_setup(double lat_deg, double lon_deg, double alt_m);
 
 /* Opsætning ud fra config.h (SAT_POS_LA/LO, SAT_ALTITUDE_M) */

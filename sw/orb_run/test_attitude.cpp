@@ -104,7 +104,6 @@ static const Vec3 SIM_CAM_POS{4327475.634947206, 757014.9701244357, 5340606.8215
 static const Vec3 SIM_FORWARD{-0.984961203752218, -0.17230146143649172, -0.01279193065298374};
 static const Vec3 SIM_RIGHT{-0.17231556031152034, 0.9850417999630914, 2.775557561562892e-17};
 static const Vec3 SIM_UP{-0.01260058639541843, -0.0022042486979350832, 0.999918179907821};
-static const double SIM_SUB_LAT = 50.73294362818743, SIM_SUB_LON = 9.922478;
 static const double SIM_FOCAL_PX = 16129.032258064515; /* 25 mm / 1,55 µm */
 static const double SIM_CX = 2027.5, SIM_CY = 1519.5;
 
@@ -125,8 +124,7 @@ static AttitudeSetup sim_setup(void)
 {
     AttitudeSetup s;
     s.cam = CameraParams{UNIT_CELL_SIZE, 25.0, IMG_WIDTH, IMG_HEIGHT};
-    s.P_sat = SIM_CAM_POS;
-    s.nadir_ecef = local_up_ecef(SIM_SUB_LAT, SIM_SUB_LON) * -1.0;
+    s.P_sat = SIM_CAM_POS; /* nadir = -P_sat / |P_sat| */
     return s;
 }
 
@@ -164,15 +162,24 @@ static void test_simulated(void)
     if (!ok)
         return;
     print_result(A, nadir);
-    check(fabs(nadir - 50.0) < 0.05, "50 grader fra nadir (+/- 0,05)");
+    /* Simulatoren tilter 50 grader fra ellipsoidens normal; rapportens nadir er mod Jordens
+     * centrum (-P_sat/|P_sat|), så den forventede vinkel er lidt anderledes end 50 */
+    double expected = angle_deg(SIM_FORWARD, nadir_from_position(SIM_CAM_POS));
+    printf("  Forventet (simulatorens akse vs. -P_sat/|P_sat|): %.4f grader\n", expected);
+    check(fabs(nadir - expected) < 0.05, "vinkel fra nadir passer (+/- 0,05)");
 
     /* Kamera-akserne: x = højre, y = ned = -up, z = forward */
     double e_fwd = angle_deg(column(A, 2), SIM_FORWARD);
     double e_right = angle_deg(column(A, 0), SIM_RIGHT);
     double e_down = angle_deg(column(A, 1), SIM_UP * -1.0);
     printf("  Fejl: forward %.4f, højre %.4f, ned %.4f grader\n", e_fwd, e_right, e_down);
-    check(e_fwd < 0.05 && e_right < 0.05 && e_down < 0.05,
-          "kameraets akser passer med simulatoren (samme akse-konvention)");
+    /* Rapportens sidste trin midler pixel-punkterne og landmark-positionerne hver for sig.
+     * Ved 50 graders tilt er middel-pixlen ikke præcis der, hvor middel-positionen ses
+     * (perspektiv), så rotationen om kameraets akse får ca. 0,1 grads fejl. Kameraets
+     * retning (og dermed vinklen fra nadir) påvirkes næsten ikke. */
+    check(e_fwd < 0.05, "kameraets retning passer med simulatoren (+/- 0,05)");
+    check(e_right < 0.15 && e_down < 0.15,
+          "kameraets x/y-akser passer med simulatoren (+/- 0,15, samme akse-konvention)");
 }
 
 static void test_noise_and_outlier(void)
