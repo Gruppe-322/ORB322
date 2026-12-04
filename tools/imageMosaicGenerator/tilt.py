@@ -38,7 +38,7 @@ from config import (
     EARTH_SEMI_MAJOR_AXIS_M, EARTH_SEMI_MINOR_AXIS_M, EARTH_MODEL_NAME,
     TILT_SOURCE_TIFF, TILT_OUTPUT_PNG, TILT_OUTPUT_TIFF, TILT_METADATA,
     TILT_INTERPOLATION, TILT_ROW_CHUNK, TILT_GCP_GRID_SIZE,
-    TILT_MAX_OUTPUT_PIXELS,
+    TILT_MAX_OUTPUT_PIXELS, pose_tag, tag_path,
 )
 
 INTERPOLATION = {
@@ -483,6 +483,7 @@ def render_camera(
             CAMERA_ALTITUDE_M=camera["altitude_m"],
             OFF_NADIR_DEG=camera["actual_off_nadir_deg"],
             LOOK_AZIMUTH_DEG=camera["look_azimuth_deg"],
+            ROLL_DEG=camera["roll_deg"],
             CAMERA_FOCAL_LENGTH_MM=camera["focal_length_mm"],
             CAMERA_PIXEL_PITCH_UM=camera["pixel_pitch_um"],
         )
@@ -490,6 +491,7 @@ def render_camera(
     serializable = {k: (v.tolist() if isinstance(v, np.ndarray) else v) for k, v in camera.items()}
     metadata = {
         "schema_version": 2,
+        "pose_tag": pose_tag(camera["requested_off_nadir_deg"], camera["look_azimuth_deg"], camera["roll_deg"]),
         "model_type": "static_satellite_camera_wgs84_ellipsoid",
         "source_geotiff": str(source_tiff.resolve()),
         "source_crs": source_crs.to_string(),
@@ -531,9 +533,12 @@ def build_camera_from_config(**overrides):
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Stage 2: render a static IMX477 camera pose onto the WGS84 ellipsoid.")
     parser.add_argument("--source-tiff", type=Path, default=TILT_SOURCE_TIFF)
-    parser.add_argument("--output-png", type=Path, default=TILT_OUTPUT_PNG)
-    parser.add_argument("--output-tiff", type=Path, default=TILT_OUTPUT_TIFF)
-    parser.add_argument("--metadata", type=Path, default=TILT_METADATA)
+    parser.add_argument("--output-png", type=Path, default=None,
+                        help="Default: TILT_OUTPUT_PNG with _nadir*_az*_roll* appended. An explicit path is used verbatim.")
+    parser.add_argument("--output-tiff", type=Path, default=None,
+                        help="Default: TILT_OUTPUT_TIFF with the pose tag appended. An explicit path is used verbatim.")
+    parser.add_argument("--metadata", type=Path, default=None,
+                        help="Default: TILT_METADATA with the pose tag appended. An explicit path is used verbatim.")
     parser.add_argument("--position-mode", choices=("target", "fixed_subpoint"), default=CAMERA_POSITION_MODE)
     parser.add_argument("--altitude-m", type=float, default=CAMERA_ALTITUDE_M)
     parser.add_argument("--target-latitude", type=float, default=CAMERA_TARGET_LATITUDE)
@@ -554,10 +559,16 @@ def main(argv=None) -> int:
         "roll_deg": args.roll_deg,
     }
     camera = build_camera_from_config(**overrides)
+    # Pose parameters in effect (config.py values unless overridden on the CLI).
+    pose = (args.off_nadir_deg, args.look_azimuth_deg, args.roll_deg)
+    output_png = args.output_png or tag_path(TILT_OUTPUT_PNG, *pose)
+    output_tiff = args.output_tiff or tag_path(TILT_OUTPUT_TIFF, *pose)
+    metadata_path = args.metadata or tag_path(TILT_METADATA, *pose)
+    print(f"Pose tag: {pose_tag(*pose)}")
     print(f"Camera subpoint: {camera['subpoint_latitude_deg']:.7f}, {camera['subpoint_longitude_deg']:.7f}")
     print(f"Camera altitude: {camera['altitude_m']:.1f} m; actual off-nadir: {camera['actual_off_nadir_deg']:.5f}°")
     print(f"Focal length: {camera['focal_length_mm']:.3f} mm ({camera['focal_length_px']:.2f} px); nadir GSD={camera['nadir_gsd_m']:.3f} m/px")
-    render_camera(args.source_tiff, args.output_png, args.output_tiff, args.metadata,
+    render_camera(args.source_tiff, output_png, output_tiff, metadata_path,
                   camera, args.row_chunk, args.interpolation)
     return 0
 

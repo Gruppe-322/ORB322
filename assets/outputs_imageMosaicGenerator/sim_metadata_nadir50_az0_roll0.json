@@ -1,0 +1,66 @@
+{
+  "schema_version": 2,
+  "pose_tag": "nadir50_az0_roll0",
+  "model_type": "static_satellite_camera_wgs84_ellipsoid",
+  "source_geotiff": "C:\\Users\\emila\\Documents\\ORB322\\assets\\outputs_imageMosaicGenerator\\full_nocloud.tif",
+  "source_crs": "EPSG:32632",
+  "source_transform": [
+    34.1,
+    0.0,
+    399958.9,
+    0.0,
+    -34.1,
+    6400024.4
+  ],
+  "output_width": 4056,
+  "output_height": 3040,
+  "camera": {
+    "position_mode": "target",
+    "sensor_model": "Sony IMX477",
+    "camera_center_ecef_m": [
+      4327475.634947206,
+      757014.9701244357,
+      5340606.821596685
+    ],
+    "camera_forward_ecef": [
+      -0.984961203752218,
+      -0.17230146143649172,
+      -0.01279193065298374
+    ],
+    "camera_right_ecef": [
+      -0.17231556031152034,
+      0.9850417999630914,
+      2.775557561562892e-17
+    ],
+    "camera_up_ecef": [
+      -0.01260058639541843,
+      -0.0022042486979350832,
+      0.999918179907821
+    ],
+    "subpoint_latitude_deg": 50.73294362818743,
+    "subpoint_longitude_deg": 9.922478,
+    "target_latitude_deg": 57.049344,
+    "target_longitude_deg": 9.922478,
+    "target_height_m": 0.0,
+    "target_ground_distance_m": 703032.0051477326,
+    "requested_off_nadir_deg": 50.0,
+    "actual_off_nadir_deg": 49.99999999999998,
+    "look_azimuth_deg": 0.0,
+    "actual_look_azimuth_deg": 0.0,
+    "roll_deg": 0.0,
+    "altitude_m": 550000.0,
+    "sensor_width_px": 4056,
+    "sensor_height_px": 3040,
+    "pixel_pitch_um": 1.55,
+    "focal_length_mm": 25.0,
+    "focal_length_px": 16129.032258064515,
+    "nadir_gsd_m": 34.1,
+    "principal_x_px": 2027.5,
+    "principal_y_px": 1519.5,
+    "earth_semi_major_axis_m": 6378137.0,
+    "earth_semi_minor_axis_m": 6356752.314245,
+    "earth_model": "WGS84 ellipsoid"
+  },
+  "georeferencing": "GCP grid maps sensor pixels to WGS84-ellipsoid intersections in source mosaic CRS.",
+  "terrain_model": "WGS84 ellipsoid only; no DEM or terrain occlusion."
+}

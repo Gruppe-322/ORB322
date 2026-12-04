@@ -27,6 +27,8 @@ from config import (
     CROP_USE_GEOGRAPHIC_TARGET, CROP_CENTER_LATITUDE, CROP_CENTER_LONGITUDE,
     CROP_TARGET_ELLIPSOID_HEIGHT_M, CROP_TARGET_X_FRACTION,
     CROP_TARGET_Y_FRACTION, CROP_PREVIEW,
+    CAMERA_OFF_NADIR_DEG, CAMERA_LOOK_AZIMUTH_DEG, CAMERA_ROLL_DEG,
+    pose_tag, tag_path,
 )
 from tilt import geodetic_to_ecef, pixels_to_map
 
@@ -133,12 +135,21 @@ def write_crop_geotiff(path: Path, crop: np.ndarray, camera: dict, source_crs, l
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Stage 3: crop the camera image around a WGS84 geographic coordinate.")
-    parser.add_argument("--input-png", type=Path, default=CROP_INPUT_PNG)
-    parser.add_argument("--input-tiff", type=Path, default=CROP_INPUT_TIFF)
-    parser.add_argument("--metadata", type=Path, default=CROP_METADATA)
+    parser.add_argument("--off-nadir-deg", type=float, default=CAMERA_OFF_NADIR_DEG,
+                        help="Pose of the Stage-2 run to crop; selects the default input file names.")
+    parser.add_argument("--look-azimuth-deg", type=float, default=CAMERA_LOOK_AZIMUTH_DEG)
+    parser.add_argument("--roll-deg", type=float, default=CAMERA_ROLL_DEG)
+    parser.add_argument("--input-png", type=Path, default=None,
+                        help="Default: CROP_INPUT_PNG with the pose tag appended.")
+    parser.add_argument("--input-tiff", type=Path, default=None,
+                        help="Default: CROP_INPUT_TIFF with the pose tag appended.")
+    parser.add_argument("--metadata", type=Path, default=None,
+                        help="Default: CROP_METADATA with the pose tag appended.")
     parser.add_argument("--source-tiff", type=Path, default=CROP_SOURCE_TIFF)
-    parser.add_argument("--output-png", type=Path, default=CROP_OUTPUT_PNG)
-    parser.add_argument("--output-tiff", type=Path, default=CROP_OUTPUT_TIFF)
+    parser.add_argument("--output-png", type=Path, default=None,
+                        help="Default: CROP_OUTPUT_PNG with the pose tag appended. An explicit path is used verbatim.")
+    parser.add_argument("--output-tiff", type=Path, default=None,
+                        help="Default: CROP_OUTPUT_TIFF with the pose tag appended. An explicit path is used verbatim.")
     parser.add_argument("--width", type=int, default=CROP_WIDTH)
     parser.add_argument("--height", type=int, default=CROP_HEIGHT)
     parser.add_argument("--center-latitude", type=float, default=None)
@@ -147,15 +158,29 @@ def main(argv=None) -> int:
     parser.add_argument("--target-x-fraction", type=float, default=None)
     parser.add_argument("--target-y-fraction", type=float, default=None)
     parser.add_argument("--no-geographic-target", action="store_true")
-    parser.add_argument("--preview-output", type=Path, default=CROP_PREVIEW)
+    parser.add_argument("--preview-output", type=Path, default=None,
+                        help="Default: CROP_PREVIEW with the pose tag appended.")
     args = parser.parse_args(argv)
     if args.width < 1 or args.height < 1:
         raise ValueError("Crop width and height must be positive.")
+
+    # Inputs: locate the Stage-2 files that were tagged with the requested pose.
+    in_pose = (args.off_nadir_deg, args.look_azimuth_deg, args.roll_deg)
+    args.input_png = args.input_png or tag_path(CROP_INPUT_PNG, *in_pose)
+    args.input_tiff = args.input_tiff or tag_path(CROP_INPUT_TIFF, *in_pose)
+    args.metadata = args.metadata or tag_path(CROP_METADATA, *in_pose)
 
     meta = json.loads(args.metadata.read_text(encoding="utf-8"))
     if meta.get("model_type") != "static_satellite_camera_wgs84_ellipsoid":
         raise ValueError("Stage-2 metadata is not from the static WGS84 camera model. Re-run tilt.py.")
     camera = meta["camera"]
+    # Outputs: tag with the pose actually stored in the metadata, so crops of an
+    # explicitly chosen --metadata file are always labelled with their true pose.
+    out_pose = (camera["requested_off_nadir_deg"], camera["look_azimuth_deg"], camera["roll_deg"])
+    args.output_png = args.output_png or tag_path(CROP_OUTPUT_PNG, *out_pose)
+    args.output_tiff = args.output_tiff or tag_path(CROP_OUTPUT_TIFF, *out_pose)
+    args.preview_output = args.preview_output or tag_path(CROP_PREVIEW, *out_pose)
+    print(f"Pose tag: {pose_tag(*out_pose)}")
     camera = {k: (np.asarray(v, dtype=np.float64) if k.endswith("_ecef_m") or k.endswith("_ecef") else v)
               for k, v in camera.items()}
     camera_rgba = load_camera_png(args.input_png)
