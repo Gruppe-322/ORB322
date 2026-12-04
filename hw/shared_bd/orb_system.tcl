@@ -46,7 +46,7 @@ if { [string first $scripts_vivado_version $current_vivado_version] == -1 } {
 
 # The design that will be created by this Tcl script contains the following 
 # module references:
-# rbrief, patch_reader, feature_matching_dma_top, video_stream_out
+# rbrief, patch_reader, feature_matching_dma_top
 
 # Please add the sources of those modules before sourcing this Tcl script.
 
@@ -65,70 +65,68 @@ if { $list_projs eq "" } {
 variable design_name
 set design_name orb_system
 
-# If you do not already have an existing IP Integrator design open,
-# you can create a design using the following command:
-#    create_bd_design $design_name
+# This script was generated for a remote BD. To create a non-remote design,
+# change the variable <run_remote_bd_flow> to <0>.
 
-# Creating design if needed
-set errMsg ""
-set nRet 0
+set run_remote_bd_flow 0
+if { $run_remote_bd_flow == 1 } {
+  # Set the reference directory for source file relative paths (by default 
+  # the value is script directory path)
+  set origin_dir ./shared_bd
 
-set cur_design [current_bd_design -quiet]
-set list_cells [get_bd_cells -quiet]
+  # Use origin directory path location variable, if specified in the tcl shell
+  if { [info exists ::origin_dir_loc] } {
+     set origin_dir $::origin_dir_loc
+  }
 
-if { ${design_name} eq "" } {
-   # USE CASES:
-   #    1) Design_name not set
+  set str_bd_folder [file normalize ${origin_dir}]
+  set str_bd_filepath ${str_bd_folder}/${design_name}/${design_name}.bd
 
-   set errMsg "Please set the variable <design_name> to a non-empty value."
-   set nRet 1
+  # Check if remote design exists on disk
+  if { [file exists $str_bd_filepath ] == 1 } {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2030 -severity "ERROR" "The remote BD file path <$str_bd_filepath> already exists!"}
+     common::send_gid_msg -ssname BD::TCL -id 2031 -severity "INFO" "To create a non-remote BD, change the variable <run_remote_bd_flow> to <0>."
+     common::send_gid_msg -ssname BD::TCL -id 2032 -severity "INFO" "Also make sure there is no design <$design_name> existing in your current project."
 
-} elseif { ${cur_design} ne "" && ${list_cells} eq "" } {
-   # USE CASES:
-   #    2): Current design opened AND is empty AND names same.
-   #    3): Current design opened AND is empty AND names diff; design_name NOT in project.
-   #    4): Current design opened AND is empty AND names diff; design_name exists in project.
+     return 1
+  }
 
-   if { $cur_design ne $design_name } {
-      common::send_gid_msg -ssname BD::TCL -id 2001 -severity "INFO" "Changing value of <design_name> from <$design_name> to <$cur_design> since current design is empty."
-      set design_name [get_property NAME $cur_design]
-   }
-   common::send_gid_msg -ssname BD::TCL -id 2002 -severity "INFO" "Constructing design in IPI design <$cur_design>..."
+  # Check if design exists in memory
+  set list_existing_designs [get_bd_designs -quiet $design_name]
+  if { $list_existing_designs ne "" } {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2033 -severity "ERROR" "The design <$design_name> already exists in this project! Will not create the remote BD <$design_name> at the folder <$str_bd_folder>."}
 
-} elseif { ${cur_design} ne "" && $list_cells ne "" && $cur_design eq $design_name } {
-   # USE CASES:
-   #    5) Current design opened AND has components AND same names.
+     common::send_gid_msg -ssname BD::TCL -id 2034 -severity "INFO" "To create a non-remote BD, change the variable <run_remote_bd_flow> to <0> or please set a different value to variable <design_name>."
 
-   set errMsg "Design <$design_name> already exists in your project, please set the variable <design_name> to another value."
-   set nRet 1
-} elseif { [get_files -quiet ${design_name}.bd] ne "" } {
-   # USE CASES: 
-   #    6) Current opened design, has components, but diff names, design_name exists in project.
-   #    7) No opened design, design_name exists in project.
+     return 1
+  }
 
-   set errMsg "Design <$design_name> already exists in your project, please set the variable <design_name> to another value."
-   set nRet 2
+  # Check if design exists on disk within project
+  set list_existing_designs [get_files -quiet */${design_name}.bd]
+  if { $list_existing_designs ne "" } {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2035 -severity "ERROR" "The design <$design_name> already exists in this project at location:
+    $list_existing_designs"}
+     catch {common::send_gid_msg -ssname BD::TCL -id 2036 -severity "ERROR" "Will not create the remote BD <$design_name> at the folder <$str_bd_folder>."}
 
+     common::send_gid_msg -ssname BD::TCL -id 2037 -severity "INFO" "To create a non-remote BD, change the variable <run_remote_bd_flow> to <0> or please set a different value to variable <design_name>."
+
+     return 1
+  }
+
+  # Now can create the remote BD
+  # NOTE - usage of <-dir> will create <$str_bd_folder/$design_name/$design_name.bd>
+  create_bd_design -dir $str_bd_folder $design_name
 } else {
-   # USE CASES:
-   #    8) No opened design, design_name not in project.
-   #    9) Current opened design, has components, but diff names, design_name not in project.
 
-   common::send_gid_msg -ssname BD::TCL -id 2003 -severity "INFO" "Currently there is no design <$design_name> in project, so creating one..."
+  # Create regular design
+  if { [catch {create_bd_design $design_name} errmsg] } {
+     common::send_gid_msg -ssname BD::TCL -id 2038 -severity "INFO" "Please set a different value to variable <design_name>."
 
-   create_bd_design $design_name
-
-   common::send_gid_msg -ssname BD::TCL -id 2004 -severity "INFO" "Making design <$design_name> as current_bd_design."
-   current_bd_design $design_name
-
+     return 1
+  }
 }
 
-common::send_gid_msg -ssname BD::TCL -id 2005 -severity "INFO" "Currently the variable <design_name> is equal to \"$design_name\"."
-
-if { $nRet != 0 } {
-   catch {common::send_gid_msg -ssname BD::TCL -id 2006 -severity "ERROR" $errMsg}
-   return $nRet
-}
+current_bd_design $design_name
 
 set bCheckIPsPassed 1
 ##################################################################
@@ -143,12 +141,6 @@ xilinx.com:ip:axi_dma:7.1\
 xilinx.com:ip:proc_sys_reset:5.0\
 xilinx.com:ip:smartconnect:1.0\
 xilinx.com:ip:axi_gpio:2.0\
-xilinx.com:ip:axi_vdma:6.3\
-xilinx.com:ip:axis_data_fifo:2.0\
-xilinx.com:ip:clk_wiz:6.0\
-xilinx.com:ip:util_vector_logic:2.0\
-xilinx.com:ip:xlconstant:1.1\
-xilinx.com:ip:axi_iic:2.1\
 "
 
    set list_ips_missing ""
@@ -177,7 +169,6 @@ if { $bCheckModules == 1 } {
 rbrief\
 patch_reader\
 feature_matching_dma_top\
-video_stream_out\
 "
 
    set list_mods_missing ""
@@ -205,238 +196,6 @@ if { $bCheckIPsPassed != 1 } {
 # DESIGN PROCs
 ##################################################################
 
-
-# Hierarchical cell: hdmi_out
-proc create_hier_cell_hdmi_out { parentCell nameHier } {
-
-  variable script_folder
-
-  if { $parentCell eq "" || $nameHier eq "" } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2092 -severity "ERROR" "create_hier_cell_hdmi_out() - Empty argument(s)!"}
-     return
-  }
-
-  # Get object for parentCell
-  set parentObj [get_bd_cells $parentCell]
-  if { $parentObj == "" } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2090 -severity "ERROR" "Unable to find parent cell <$parentCell>!"}
-     return
-  }
-
-  # Make sure parentObj is hier blk
-  set parentType [get_property TYPE $parentObj]
-  if { $parentType ne "hier" } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2091 -severity "ERROR" "Parent <$parentObj> has TYPE = <$parentType>. Expected to be <hier>."}
-     return
-  }
-
-  # Save current instance; Restore later
-  set oldCurInst [current_bd_instance .]
-
-  # Set parent object as current
-  current_bd_instance $parentObj
-
-  # Create cell and set as current instance
-  set hier_obj [create_bd_cell -type hier $nameHier]
-  current_bd_instance $hier_obj
-
-  # Create interface pins
-  create_bd_intf_pin -mode Slave -vlnv xilinx.com:interface:aximm_rtl:1.0 S_AXI
-
-  create_bd_intf_pin -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 M_AXI_MM2S
-
-  create_bd_intf_pin -mode Master -vlnv xilinx.com:interface:iic_rtl:1.0 IIC
-
-
-  # Create pins
-  create_bd_pin -dir I -type clk aclk
-  create_bd_pin -dir I -type rst aresetn
-  create_bd_pin -dir O -type clk mem_clk
-  create_bd_pin -dir O hdmi_clk
-  create_bd_pin -dir O -from 15 -to 0 hdmi_d
-  create_bd_pin -dir O hdmi_hsync
-  create_bd_pin -dir O hdmi_vsync
-  create_bd_pin -dir O hdmi_de
-  create_bd_pin -dir O led_locked
-  create_bd_pin -dir O led_underflow
-  create_bd_pin -dir O -type intr iic_irq
-
-  # Create instance: axi_smc_hdmi, and set properties
-  set axi_smc_hdmi [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 axi_smc_hdmi ]
-  set_property -dict [list \
-    CONFIG.NUM_MI {2} \
-    CONFIG.NUM_SI {1} \
-  ] $axi_smc_hdmi
-
-
-  # Create instance: axi_vdma, and set properties
-  set axi_vdma [ create_bd_cell -type ip -vlnv xilinx.com:ip:axi_vdma:6.3 axi_vdma ]
-  set_property -dict [list \
-    CONFIG.c_include_s2mm {0} \
-    CONFIG.c_m_axi_mm2s_data_width {64} \
-    CONFIG.c_m_axis_mm2s_tdata_width {64} \
-    CONFIG.c_mm2s_linebuffer_depth {512} \
-    CONFIG.c_mm2s_max_burst_length {64} \
-    CONFIG.c_num_fstores {1} \
-  ] $axi_vdma
-
-
-  # Create instance: mem_intercon, and set properties
-  set mem_intercon [ create_bd_cell -type ip -vlnv xilinx.com:ip:axi_interconnect:2.1 mem_intercon ]
-  set_property -dict [list \
-    CONFIG.NUM_MI {1} \
-    CONFIG.NUM_SI {1} \
-  ] $mem_intercon
-
-
-  # Create instance: stream_fifo, and set properties
-  set stream_fifo [ create_bd_cell -type ip -vlnv xilinx.com:ip:axis_data_fifo:2.0 stream_fifo ]
-  set_property -dict [list \
-    CONFIG.FIFO_DEPTH {4096} \
-    CONFIG.IS_ACLK_ASYNC {1} \
-    CONFIG.TDATA_NUM_BYTES {8} \
-  ] $stream_fifo
-
-
-  # Create instance: clk_wiz, and set properties
-  set clk_wiz [ create_bd_cell -type ip -vlnv xilinx.com:ip:clk_wiz:6.0 clk_wiz ]
-  set_property -dict [list \
-    CONFIG.CLKOUT1_REQUESTED_OUT_FREQ {148.500} \
-    CONFIG.NUM_OUT_CLKS {1} \
-    CONFIG.PRIM_IN_FREQ {100.000} \
-    CONFIG.PRIM_SOURCE {No_buffer} \
-  ] $clk_wiz
-
-
-  # Create instance: clk_wiz_mem, and set properties
-  set clk_wiz_mem [ create_bd_cell -type ip -vlnv xilinx.com:ip:clk_wiz:6.0 clk_wiz_mem ]
-  set_property -dict [list \
-    CONFIG.CLKOUT1_REQUESTED_OUT_FREQ {150.000} \
-    CONFIG.NUM_OUT_CLKS {1} \
-    CONFIG.PRIM_IN_FREQ {100.000} \
-    CONFIG.PRIM_SOURCE {No_buffer} \
-  ] $clk_wiz_mem
-
-
-  # Create instance: rst_mem, and set properties
-  set rst_mem [ create_bd_cell -type ip -vlnv xilinx.com:ip:proc_sys_reset:5.0 rst_mem ]
-
-  # Create instance: rst_invert, and set properties
-  set rst_invert [ create_bd_cell -type ip -vlnv xilinx.com:ip:util_vector_logic:2.0 rst_invert ]
-  set_property -dict [list \
-    CONFIG.C_OPERATION {not} \
-    CONFIG.C_SIZE {1} \
-  ] $rst_invert
-
-
-  # Create instance: rst_pixel, and set properties
-  set rst_pixel [ create_bd_cell -type ip -vlnv xilinx.com:ip:proc_sys_reset:5.0 rst_pixel ]
-  set_property CONFIG.C_AUX_RESET_HIGH {0} $rst_pixel
-
-
-  # Create instance: const_one, and set properties
-  set const_one [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlconstant:1.1 const_one ]
-
-  # Create instance: const_zero, and set properties
-  set const_zero [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlconstant:1.1 const_zero ]
-  set_property CONFIG.CONST_VAL {0} $const_zero
-
-
-  # Create instance: video_out, and set properties
-  set block_name video_stream_out
-  set block_cell_name video_out
-  if { [catch {set video_out [create_bd_cell -type module -reference $block_name $block_cell_name] } errmsg] } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2095 -severity "ERROR" "Unable to add referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
-     return 1
-   } elseif { $video_out eq "" } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2096 -severity "ERROR" "Unable to referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
-     return 1
-   }
-    set_property -dict [list \
-    CONFIG.PIXELS_PER_BEAT {2} \
-    CONFIG.RESOLUTION {1080} \
-  ] $video_out
-
-
-  # Create instance: axi_iic, and set properties
-  set axi_iic [ create_bd_cell -type ip -vlnv xilinx.com:ip:axi_iic:2.1 axi_iic ]
-
-  # Create interface connections
-  connect_bd_intf_net -intf_net S_AXI_1 [get_bd_intf_pins S_AXI] [get_bd_intf_pins axi_smc_hdmi/S00_AXI]
-  connect_bd_intf_net -intf_net axi_iic_IIC [get_bd_intf_pins axi_iic/IIC] [get_bd_intf_pins IIC]
-  connect_bd_intf_net -intf_net axi_smc_hdmi_M00_AXI [get_bd_intf_pins axi_smc_hdmi/M00_AXI] [get_bd_intf_pins axi_vdma/S_AXI_LITE]
-  connect_bd_intf_net -intf_net axi_smc_hdmi_M01_AXI [get_bd_intf_pins axi_smc_hdmi/M01_AXI] [get_bd_intf_pins axi_iic/S_AXI]
-  connect_bd_intf_net -intf_net axi_vdma_M_AXIS_MM2S [get_bd_intf_pins axi_vdma/M_AXIS_MM2S] [get_bd_intf_pins stream_fifo/S_AXIS]
-  connect_bd_intf_net -intf_net axi_vdma_M_AXI_MM2S [get_bd_intf_pins axi_vdma/M_AXI_MM2S] [get_bd_intf_pins mem_intercon/S00_AXI]
-  connect_bd_intf_net -intf_net mem_intercon_M00_AXI [get_bd_intf_pins mem_intercon/M00_AXI] [get_bd_intf_pins M_AXI_MM2S]
-  connect_bd_intf_net -intf_net stream_fifo_M_AXIS [get_bd_intf_pins stream_fifo/M_AXIS] [get_bd_intf_pins video_out/s_axis]
-
-  # Create port connections
-  connect_bd_net -net aclk_1  [get_bd_pins aclk] \
-  [get_bd_pins axi_smc_hdmi/aclk] \
-  [get_bd_pins axi_vdma/s_axi_lite_aclk] \
-  [get_bd_pins axi_iic/s_axi_aclk] \
-  [get_bd_pins clk_wiz/clk_in1] \
-  [get_bd_pins clk_wiz_mem/clk_in1]
-  connect_bd_net -net aresetn_1  [get_bd_pins aresetn] \
-  [get_bd_pins axi_smc_hdmi/aresetn] \
-  [get_bd_pins axi_vdma/axi_resetn] \
-  [get_bd_pins axi_iic/s_axi_aresetn] \
-  [get_bd_pins rst_mem/ext_reset_in] \
-  [get_bd_pins rst_invert/Op1]
-  connect_bd_net -net axi_iic_iic2intc_irpt  [get_bd_pins axi_iic/iic2intc_irpt] \
-  [get_bd_pins iic_irq]
-  connect_bd_net -net clk_wiz_clk_out1  [get_bd_pins clk_wiz/clk_out1] \
-  [get_bd_pins rst_pixel/slowest_sync_clk] \
-  [get_bd_pins stream_fifo/m_axis_aclk] \
-  [get_bd_pins video_out/pixel_clk]
-  connect_bd_net -net clk_wiz_locked  [get_bd_pins clk_wiz/locked] \
-  [get_bd_pins rst_pixel/dcm_locked]
-  connect_bd_net -net clk_wiz_mem_clk_out1  [get_bd_pins clk_wiz_mem/clk_out1] \
-  [get_bd_pins mem_clk] \
-  [get_bd_pins rst_mem/slowest_sync_clk] \
-  [get_bd_pins axi_vdma/m_axi_mm2s_aclk] \
-  [get_bd_pins axi_vdma/m_axis_mm2s_aclk] \
-  [get_bd_pins mem_intercon/ACLK] \
-  [get_bd_pins mem_intercon/S00_ACLK] \
-  [get_bd_pins mem_intercon/M00_ACLK] \
-  [get_bd_pins stream_fifo/s_axis_aclk]
-  connect_bd_net -net clk_wiz_mem_locked  [get_bd_pins clk_wiz_mem/locked] \
-  [get_bd_pins rst_mem/dcm_locked]
-  connect_bd_net -net const_one_dout  [get_bd_pins const_one/dout] \
-  [get_bd_pins rst_pixel/ext_reset_in] \
-  [get_bd_pins rst_pixel/aux_reset_in]
-  connect_bd_net -net const_zero_dout  [get_bd_pins const_zero/dout] \
-  [get_bd_pins rst_pixel/mb_debug_sys_rst]
-  connect_bd_net -net rst_invert_Res  [get_bd_pins rst_invert/Res] \
-  [get_bd_pins clk_wiz/reset] \
-  [get_bd_pins clk_wiz_mem/reset]
-  connect_bd_net -net rst_mem_interconnect_aresetn  [get_bd_pins rst_mem/interconnect_aresetn] \
-  [get_bd_pins mem_intercon/ARESETN] \
-  [get_bd_pins mem_intercon/S00_ARESETN] \
-  [get_bd_pins mem_intercon/M00_ARESETN]
-  connect_bd_net -net rst_mem_peripheral_aresetn  [get_bd_pins rst_mem/peripheral_aresetn] \
-  [get_bd_pins stream_fifo/s_axis_aresetn]
-  connect_bd_net -net rst_pixel_peripheral_aresetn  [get_bd_pins rst_pixel/peripheral_aresetn] \
-  [get_bd_pins video_out/resetn]
-  connect_bd_net -net video_out_hdmi_clk  [get_bd_pins video_out/hdmi_clk] \
-  [get_bd_pins hdmi_clk]
-  connect_bd_net -net video_out_hsync  [get_bd_pins video_out/hsync] \
-  [get_bd_pins hdmi_hsync]
-  connect_bd_net -net video_out_locked  [get_bd_pins video_out/locked] \
-  [get_bd_pins led_locked]
-  connect_bd_net -net video_out_underflow  [get_bd_pins video_out/underflow] \
-  [get_bd_pins led_underflow]
-  connect_bd_net -net video_out_video_active  [get_bd_pins video_out/video_active] \
-  [get_bd_pins hdmi_de]
-  connect_bd_net -net video_out_vsync  [get_bd_pins video_out/vsync] \
-  [get_bd_pins hdmi_vsync]
-  connect_bd_net -net video_out_ycbcr_data  [get_bd_pins video_out/ycbcr_data] \
-  [get_bd_pins hdmi_d]
-
-  # Restore current instance
-  current_bd_instance $oldCurInst
-}
 
 
 # Procedure to create entire design; Provide argument to make
@@ -484,17 +243,8 @@ proc create_root_design { parentCell } {
 
   set btns_5bits_2 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:gpio_rtl:1.0 btns_5bits_2 ]
 
-  set hdmi_iic [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:iic_rtl:1.0 hdmi_iic ]
-
 
   # Create ports
-  set hdmi_clk [ create_bd_port -dir O hdmi_clk ]
-  set hdmi_d [ create_bd_port -dir O -from 15 -to 0 hdmi_d ]
-  set hdmi_hsync [ create_bd_port -dir O hdmi_hsync ]
-  set hdmi_vsync [ create_bd_port -dir O hdmi_vsync ]
-  set hdmi_de [ create_bd_port -dir O hdmi_de ]
-  set hdmi_led_locked [ create_bd_port -dir O hdmi_led_locked ]
-  set hdmi_led_underflow [ create_bd_port -dir O hdmi_led_underflow ]
 
   # Create instance: processing_system7_0, and set properties
   set processing_system7_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:processing_system7:5.5 processing_system7_0 ]
@@ -755,7 +505,7 @@ proc create_root_design { parentCell } {
     CONFIG.PCW_USB0_USB0_IO {MIO 28 .. 39} \
     CONFIG.PCW_USB_RESET_ENABLE {0} \
     CONFIG.PCW_USE_S_AXI_HP0 {1} \
-    CONFIG.PCW_USE_S_AXI_HP1 {1} \
+    CONFIG.PCW_USE_S_AXI_HP1 {0} \
   ] $processing_system7_0
 
 
@@ -801,18 +551,9 @@ proc create_root_design { parentCell } {
      return 1
    }
   
-  # Create instance: matching_top, and set properties
-  set block_name feature_matching_dma_top
-  set block_cell_name matching_top
-  if { [catch {set matching_top [create_bd_cell -type module -reference $block_name $block_cell_name] } errmsg] } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2095 -severity "ERROR" "Unable to add referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
-     return 1
-   } elseif { $matching_top eq "" } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2096 -severity "ERROR" "Unable to referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
-     return 1
-   }
-    set_property CONFIG.TEMPLATE_DIR "[file normalize [file join $::script_folder .. templates]]/" $matching_top
-
+  # Match live descriptors through the existing DMA S2MM and HP0 path.
+  set matching_top [create_bd_cell -type module -reference feature_matching_dma_top matching_top]
+  set_property CONFIG.TEMPLATE_DIR "[file normalize [file join $::script_folder .. templates]]/" $matching_top
 
   # Create instance: rst_ps7_0_100M, and set properties
   set rst_ps7_0_100M [ create_bd_cell -type ip -vlnv xilinx.com:ip:proc_sys_reset:5.0 rst_ps7_0_100M ]
@@ -820,7 +561,7 @@ proc create_root_design { parentCell } {
   # Create instance: axi_smc, and set properties
   set axi_smc [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 axi_smc ]
   set_property -dict [list \
-    CONFIG.NUM_MI {3} \
+    CONFIG.NUM_MI {2} \
     CONFIG.NUM_SI {1} \
   ] $axi_smc
 
@@ -843,9 +584,6 @@ proc create_root_design { parentCell } {
   ] $axi_gpio_0
 
 
-  # Create instance: hdmi_out
-  create_hier_cell_hdmi_out [current_bd_instance .] hdmi_out
-
   # Create interface connections
   connect_bd_intf_net -intf_net axi_datamover_0_M_AXIS_MM2S [get_bd_intf_pins axi_datamover_0/M_AXIS_MM2S] [get_bd_intf_pins rbrief_0/s_axis_pix]
   connect_bd_intf_net -intf_net axi_datamover_0_M_AXIS_MM2S_STS [get_bd_intf_pins axi_datamover_0/M_AXIS_MM2S_STS] [get_bd_intf_pins patch_reader_0/s_axis_sts]
@@ -856,34 +594,15 @@ proc create_root_design { parentCell } {
   connect_bd_intf_net -intf_net axi_mem_intercon_M00_AXI [get_bd_intf_pins axi_mem_intercon/M00_AXI] [get_bd_intf_pins processing_system7_0/S_AXI_HP0]
   connect_bd_intf_net -intf_net axi_smc_M00_AXI [get_bd_intf_pins axi_smc/M00_AXI] [get_bd_intf_pins axi_dma_0/S_AXI_LITE]
   connect_bd_intf_net -intf_net axi_smc_M01_AXI [get_bd_intf_pins axi_smc/M01_AXI] [get_bd_intf_pins axi_gpio_0/S_AXI]
-  connect_bd_intf_net -intf_net axi_smc_M02_AXI [get_bd_intf_pins axi_smc/M02_AXI] [get_bd_intf_pins hdmi_out/S_AXI]
-  connect_bd_intf_net -intf_net hdmi_out_IIC [get_bd_intf_pins hdmi_out/IIC] [get_bd_intf_ports hdmi_iic]
-  connect_bd_intf_net -intf_net hdmi_out_M_AXI_MM2S [get_bd_intf_pins hdmi_out/M_AXI_MM2S] [get_bd_intf_pins processing_system7_0/S_AXI_HP1]
-  connect_bd_intf_net -intf_net matching_top_m_axis [get_bd_intf_pins matching_top/m_axis] [get_bd_intf_pins axi_dma_0/S_AXIS_S2MM]
   connect_bd_intf_net -intf_net patch_reader_0_m_axis_cmd [get_bd_intf_pins patch_reader_0/m_axis_cmd] [get_bd_intf_pins axi_datamover_0/S_AXIS_MM2S_CMD]
   connect_bd_intf_net -intf_net patch_reader_0_m_axis_kp [get_bd_intf_pins patch_reader_0/m_axis_kp] [get_bd_intf_pins rbrief_0/s_axis_kp]
   connect_bd_intf_net -intf_net processing_system7_0_DDR [get_bd_intf_ports DDR] [get_bd_intf_pins processing_system7_0/DDR]
   connect_bd_intf_net -intf_net processing_system7_0_FIXED_IO [get_bd_intf_ports FIXED_IO] [get_bd_intf_pins processing_system7_0/FIXED_IO]
   connect_bd_intf_net -intf_net processing_system7_0_M_AXI_GP0 [get_bd_intf_pins processing_system7_0/M_AXI_GP0] [get_bd_intf_pins axi_smc/S00_AXI]
   connect_bd_intf_net -intf_net rbrief_0_m_axis_desc [get_bd_intf_pins rbrief_0/m_axis_desc] [get_bd_intf_pins matching_top/s_axis_desc]
+  connect_bd_intf_net -intf_net matching_top_m_axis [get_bd_intf_pins matching_top/m_axis] [get_bd_intf_pins axi_dma_0/S_AXIS_S2MM]
 
   # Create port connections
-  connect_bd_net -net hdmi_out_hdmi_clk  [get_bd_pins hdmi_out/hdmi_clk] \
-  [get_bd_ports hdmi_clk]
-  connect_bd_net -net hdmi_out_hdmi_d  [get_bd_pins hdmi_out/hdmi_d] \
-  [get_bd_ports hdmi_d]
-  connect_bd_net -net hdmi_out_hdmi_de  [get_bd_pins hdmi_out/hdmi_de] \
-  [get_bd_ports hdmi_de]
-  connect_bd_net -net hdmi_out_hdmi_hsync  [get_bd_pins hdmi_out/hdmi_hsync] \
-  [get_bd_ports hdmi_hsync]
-  connect_bd_net -net hdmi_out_hdmi_vsync  [get_bd_pins hdmi_out/hdmi_vsync] \
-  [get_bd_ports hdmi_vsync]
-  connect_bd_net -net hdmi_out_led_locked  [get_bd_pins hdmi_out/led_locked] \
-  [get_bd_ports hdmi_led_locked]
-  connect_bd_net -net hdmi_out_led_underflow  [get_bd_pins hdmi_out/led_underflow] \
-  [get_bd_ports hdmi_led_underflow]
-  connect_bd_net -net hdmi_out_mem_clk  [get_bd_pins hdmi_out/mem_clk] \
-  [get_bd_pins processing_system7_0/S_AXI_HP1_ACLK]
   connect_bd_net -net processing_system7_0_FCLK_CLK0  [get_bd_pins processing_system7_0/FCLK_CLK0] \
   [get_bd_pins axi_datamover_0/m_axis_mm2s_cmdsts_aclk] \
   [get_bd_pins patch_reader_0/aclk] \
@@ -902,8 +621,7 @@ proc create_root_design { parentCell } {
   [get_bd_pins axi_dma_0/m_axi_mm2s_aclk] \
   [get_bd_pins axi_mem_intercon/S01_ACLK] \
   [get_bd_pins axi_mem_intercon/S02_ACLK] \
-  [get_bd_pins axi_gpio_0/s_axi_aclk] \
-  [get_bd_pins hdmi_out/aclk]
+  [get_bd_pins axi_gpio_0/s_axi_aclk]
   connect_bd_net -net processing_system7_0_FCLK_RESET0_N  [get_bd_pins processing_system7_0/FCLK_RESET0_N] \
   [get_bd_pins rst_ps7_0_100M/ext_reset_in]
   connect_bd_net -net rst_ps7_0_100M_peripheral_aresetn  [get_bd_pins rst_ps7_0_100M/peripheral_aresetn] \
@@ -919,18 +637,14 @@ proc create_root_design { parentCell } {
   [get_bd_pins matching_top/aresetn] \
   [get_bd_pins axi_mem_intercon/S01_ARESETN] \
   [get_bd_pins axi_mem_intercon/S02_ARESETN] \
-  [get_bd_pins axi_gpio_0/s_axi_aresetn] \
-  [get_bd_pins hdmi_out/aresetn]
+  [get_bd_pins axi_gpio_0/s_axi_aresetn]
 
   # Create address segments
   assign_bd_address -offset 0x40400000 -range 0x00010000 -target_address_space [get_bd_addr_spaces processing_system7_0/Data] [get_bd_addr_segs axi_dma_0/S_AXI_LITE/Reg] -force
   assign_bd_address -offset 0x41200000 -range 0x00010000 -target_address_space [get_bd_addr_spaces processing_system7_0/Data] [get_bd_addr_segs axi_gpio_0/S_AXI/Reg] -force
-  assign_bd_address -offset 0x41600000 -range 0x00010000 -target_address_space [get_bd_addr_spaces processing_system7_0/Data] [get_bd_addr_segs hdmi_out/axi_iic/S_AXI/Reg] -force
-  assign_bd_address -offset 0x43000000 -range 0x00010000 -target_address_space [get_bd_addr_spaces processing_system7_0/Data] [get_bd_addr_segs hdmi_out/axi_vdma/S_AXI_LITE/Reg] -force
   assign_bd_address -offset 0x00000000 -range 0x20000000 -target_address_space [get_bd_addr_spaces axi_datamover_0/Data_MM2S] [get_bd_addr_segs processing_system7_0/S_AXI_HP0/HP0_DDR_LOWOCM] -force
   assign_bd_address -offset 0x00000000 -range 0x20000000 -target_address_space [get_bd_addr_spaces axi_dma_0/Data_MM2S] [get_bd_addr_segs processing_system7_0/S_AXI_HP0/HP0_DDR_LOWOCM] -force
   assign_bd_address -offset 0x00000000 -range 0x20000000 -target_address_space [get_bd_addr_spaces axi_dma_0/Data_S2MM] [get_bd_addr_segs processing_system7_0/S_AXI_HP0/HP0_DDR_LOWOCM] -force
-  assign_bd_address -offset 0x00000000 -range 0x20000000 -target_address_space [get_bd_addr_spaces hdmi_out/axi_vdma/Data_MM2S] [get_bd_addr_segs processing_system7_0/S_AXI_HP1/HP1_DDR_LOWOCM] -force
 
 
   # Restore current instance

@@ -1,11 +1,13 @@
 /*
- * Test af attitude-koden i orb_run - uden FPGA og uden board.
+ * Test af attitude-koden i oFAST.cpp - uden FPGA og uden board.
  *
- * Kompilér og kør på boardet (eller en Linux-PC):
- *   make test
+ * Kompilér på boardet (eller en Linux-PC):
+ *   g++ -O2 -Wall -Wextra test_attitude.cpp -o test_attitude -I/usr/include/opencv4 \
+ *       -lopencv_core -lopencv_imgproc -lopencv_imgcodecs -lopencv_features2d
+ * Kør:
+ *   ./test_attitude
  *
- * Testen linkes med de samme filer som orb_run (undtagen main.cpp og fpga.cpp),
- * så det er præcis de samme funktioner der testes.
+ * Filen inkluderer oFAST.cpp direkte, så det er præcis de samme funktioner der testes.
  * Tre tilfælde hvor det rigtige svar er kendt:
  *   1. Nordjyland.png        - kamera lige ned over billedets midte     -> 0 grader fra nadir
  *   2. Nordjyland_180.png    - samme, men kameraet drejet 180 grader    -> 0 grader, x-akse mod vest
@@ -13,13 +15,9 @@
  *                              -> 50 grader, og kameraets akser skal være dem simulatoren brugte
  * Plus: støj på pixel-positionerne, kun 2 landmarks, og ét forkert landmark (RANSAC).
  */
-#include <stdio.h>
-#include <math.h>
-#include <opencv2/core.hpp>
-
-#include "config.h"
-#include "templates.h"
-#include "attitude.h"
+#define main ofast_main
+#include "oFAST.cpp"
+#undef main
 
 static int failures = 0;
 
@@ -44,9 +42,9 @@ static Landmark make_landmark(int id, double x, double y)
     return lm;
 }
 
-/* Templates' rigtige centre i Nordjyland.png (cv::matchTemplate, se templates.cpp) */
-static const double TRUE_X[N_TEMPLATES] = {852.5, 424.0, 2736.5, 2152.0, 586.0, 662.5, 189.0};
-static const double TRUE_Y[N_TEMPLATES] = {1732.0, 2255.5, 1727.0, 1517.0, 2066.5, 2849.0, 1478.5};
+/* Templates' rigtige centre i Nordjyland.png (cv::matchTemplate, se TEMPLATE_LAT/LON) */
+static const double TRUE_X[N_TEMPLATES] = {852.5, 424.0, 2736.5, 2152.0, 586.0, 662.5, 189.0, 887.0};
+static const double TRUE_Y[N_TEMPLATES] = {1732.0, 2255.5, 1727.0, 1517.0, 2066.5, 2849.0, 1478.5, 1724.0};
 
 /* Øst-retning i ECEF ved (bredde, længde) */
 static Vec3 local_east_ecef(double lat_deg, double lon_deg)
@@ -85,7 +83,7 @@ static void test_nordjyland(bool rotated_180)
     Mat3 A{};
     double nadir = 0;
     bool ok = estimate_attitude(lms, setup, A, nadir);
-    check(ok, "attitude beregnet med alle templates");
+    check(ok, "attitude beregnet med alle 8 templates");
     if (!ok)
         return;
     print_result(A, nadir);
@@ -104,6 +102,7 @@ static const Vec3 SIM_CAM_POS{4327475.634947206, 757014.9701244357, 5340606.8215
 static const Vec3 SIM_FORWARD{-0.984961203752218, -0.17230146143649172, -0.01279193065298374};
 static const Vec3 SIM_RIGHT{-0.17231556031152034, 0.9850417999630914, 2.775557561562892e-17};
 static const Vec3 SIM_UP{-0.01260058639541843, -0.0022042486979350832, 0.999918179907821};
+static const double SIM_SUB_LAT = 50.73294362818743, SIM_SUB_LON = 9.922478;
 static const double SIM_FOCAL_PX = 16129.032258064515; /* 25 mm / 1,55 µm */
 static const double SIM_CX = 2027.5, SIM_CY = 1519.5;
 
@@ -124,7 +123,8 @@ static AttitudeSetup sim_setup(void)
 {
     AttitudeSetup s;
     s.cam = CameraParams{UNIT_CELL_SIZE, 25.0, IMG_WIDTH, IMG_HEIGHT};
-    s.P_sat = SIM_CAM_POS; /* nadir = -P_sat / |P_sat| */
+    s.P_sat = SIM_CAM_POS;
+    s.nadir_ecef = local_up_ecef(SIM_SUB_LAT, SIM_SUB_LON) * -1.0;
     return s;
 }
 
@@ -135,9 +135,9 @@ static std::vector<Landmark> sim_landmarks(double noise_px, int skip_after)
     for (int t = 0; t < N_TEMPLATES && (int)lms.size() < skip_after; t++)
     {
         double col, row;
-        if (!project_sim(latlon_to_ecef(TEMPLATES[t].lat, TEMPLATES[t].lon, 0.0), col, row))
+        if (!project_sim(latlon_to_ecef(TEMPLATE_LAT[t], TEMPLATE_LON[t], 0.0), col, row))
         {
-            printf("  %s er uden for det simulerede billede\n", TEMPLATES[t].name);
+            printf("  %s er uden for det simulerede billede\n", TEMPLATE_NAMES[t]);
             continue;
         }
         col += rng.gaussian(noise_px);
@@ -153,7 +153,7 @@ static void test_simulated(void)
     AttitudeSetup setup = sim_setup();
     std::vector<Landmark> lms = sim_landmarks(0.0, N_TEMPLATES);
     for (const Landmark &lm : lms)
-        printf("  %-18s ses i pixel (%d, %d)\n", TEMPLATES[lm.id].name, lm.center.x, lm.center.y);
+        printf("  %-18s ses i pixel (%d, %d)\n", TEMPLATE_NAMES[lm.id], lm.center.x, lm.center.y);
 
     Mat3 A{};
     double nadir = 0;
@@ -162,24 +162,15 @@ static void test_simulated(void)
     if (!ok)
         return;
     print_result(A, nadir);
-    /* Simulatoren tilter 50 grader fra ellipsoidens normal; rapportens nadir er mod Jordens
-     * centrum (-P_sat/|P_sat|), så den forventede vinkel er lidt anderledes end 50 */
-    double expected = angle_deg(SIM_FORWARD, nadir_from_position(SIM_CAM_POS));
-    printf("  Forventet (simulatorens akse vs. -P_sat/|P_sat|): %.4f grader\n", expected);
-    check(fabs(nadir - expected) < 0.05, "vinkel fra nadir passer (+/- 0,05)");
+    check(fabs(nadir - 50.0) < 0.05, "50 grader fra nadir (+/- 0,05)");
 
     /* Kamera-akserne: x = højre, y = ned = -up, z = forward */
     double e_fwd = angle_deg(column(A, 2), SIM_FORWARD);
     double e_right = angle_deg(column(A, 0), SIM_RIGHT);
     double e_down = angle_deg(column(A, 1), SIM_UP * -1.0);
     printf("  Fejl: forward %.4f, højre %.4f, ned %.4f grader\n", e_fwd, e_right, e_down);
-    /* Rapportens sidste trin midler pixel-punkterne og landmark-positionerne hver for sig.
-     * Ved 50 graders tilt er middel-pixlen ikke præcis der, hvor middel-positionen ses
-     * (perspektiv), så rotationen om kameraets akse får ca. 0,1 grads fejl. Kameraets
-     * retning (og dermed vinklen fra nadir) påvirkes næsten ikke. */
-    check(e_fwd < 0.05, "kameraets retning passer med simulatoren (+/- 0,05)");
-    check(e_right < 0.15 && e_down < 0.15,
-          "kameraets x/y-akser passer med simulatoren (+/- 0,15, samme akse-konvention)");
+    check(e_fwd < 0.05 && e_right < 0.05 && e_down < 0.05,
+          "kameraets akser passer med simulatoren (samme akse-konvention)");
 }
 
 static void test_noise_and_outlier(void)
