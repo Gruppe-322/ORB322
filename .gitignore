@@ -1,5 +1,6 @@
 # ones private build of Vivado
 hw/build/
+hw/hdmi/build/
 
 # Vivado generated directories
 .cache/
