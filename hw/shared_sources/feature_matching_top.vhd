@@ -86,8 +86,8 @@ begin
     testcenter_rom : entity work.template_rom
         generic map (ADDR_W => 10, INIT_FILE => TEMPLATE_DIR & "testcenter.mem")
         port map (clk => clk, addr => scan_address, dout => template_descriptors(6));
-    that_place_you_know_rom : entity work.template_rom
-        generic map (ADDR_W => 10, INIT_FILE => TEMPLATE_DIR & "ThatPlaceYouKnow.mem")
+    mariager_fjord_rom : entity work.template_rom
+        generic map (ADDR_W => 10, INIT_FILE => TEMPLATE_DIR & "mariager_fjord.mem")
         port map (clk => clk, addr => scan_address, dout => template_descriptors(7));
 
     template_nonzero(0) <= has_one(template_descriptors(0));
