@@ -31,8 +31,12 @@ architecture rtl of feature_matching_top is
     subtype descriptor_t is std_logic_vector(255 downto 0);
     type descriptor_array_t is array (natural range <>) of descriptor_t;
     type distance_array_t is array (natural range <>) of unsigned(8 downto 0);
-    type scan_state_t is (WAIT_QUERY, SCANNING, FINISHED);
-
+type scan_state_t is (
+    WAIT_QUERY,
+    SCANNING,
+    SELECTING,
+    FINISHED
+);
     signal query_descriptor_reg : descriptor_t := (others => '0');
     signal template_descriptors : descriptor_array_t(0 to TEMPLATE_COUNT - 1);
     signal template_nonzero : std_logic_vector(TEMPLATE_COUNT - 1 downto 0);
@@ -47,6 +51,20 @@ architecture rtl of feature_matching_top is
     signal clear_best : std_logic;
     signal query_x_reg, query_y_reg : std_logic_vector(15 downto 0) := (others => '0');
 
+    -- Delayed copies of the control signals ("_q" = one clock later).
+    -- hamming_distance_unit now needs one extra clock, so the distance of descriptor n appears
+    -- one clock LATER than before. Everything that describes descriptor n (its address, its
+    -- valid flag, its all-zero flag) must be delayed by the same one clock. Otherwise the best
+    -- unit would store the distance of descriptor n together with the index of descriptor n+1.
+    signal read_address_q      : unsigned(9 downto 0) := (others => '0');
+    signal read_valid_q        : std_logic := '0';
+    signal template_nonzero_q  : std_logic_vector(TEMPLATE_COUNT - 1 downto 0) := (others => '0');
+    signal selector_valid_in_q : std_logic := '0';
+
+    -- Handshake signals for best_template_selector
+    signal selector_valid_in  : std_logic := '0';
+    signal selector_valid_out : std_logic;
+    
     signal best_distances : std_logic_vector(TEMPLATE_COUNT * 9 - 1 downto 0);
     signal best_indices : std_logic_vector(TEMPLATE_COUNT * 10 - 1 downto 0);
     signal global_best_distance_int : std_logic_vector(8 downto 0);
@@ -62,6 +80,18 @@ architecture rtl of feature_matching_top is
         return result;
     end function;
 begin
+    -- A register copies its input on every rising clock edge,
+    -- so "x_q <= x" inside a clocked process gives x delayed by exactly one clock.
+    align_to_distance : process(clk)
+    begin
+        if rising_edge(clk) then
+            read_address_q      <= read_address;
+            read_valid_q        <= read_valid;
+            template_nonzero_q  <= template_nonzero;
+            selector_valid_in_q <= selector_valid_in;
+        end if;
+    end process;
+
     clear_best <= '1' when aresetn = '0' or scan_state = WAIT_QUERY else '0';
     query_ready <= '1' when scan_state = WAIT_QUERY and aresetn = '1' else '0';
 
@@ -102,6 +132,7 @@ begin
     distance_units : for template_id in 0 to TEMPLATE_COUNT - 1 generate
         distance_unit : entity work.hamming_distance_unit
             port map (
+                clk => clk,
                 descriptor_a => template_descriptors(template_id),
                 descriptor_b => query_descriptor_reg,
                 distance => template_distances(template_id)
@@ -110,11 +141,13 @@ begin
 
     best_units : for template_id in 0 to TEMPLATE_COUNT - 1 generate
         template_update_enable(template_id) <=
-            '1' when read_valid = '1'
+            '1' when read_valid_q = '1'
                  and aresetn = '1'
-                 and scan_state = SCANNING
-                 and template_nonzero(template_id) = '1'
+                 and (scan_state = SCANNING)
+                 and template_nonzero_q(template_id) = '1'
             else '0';
+
+
 
         best_unit : entity work.best_distance_unit
             port map (
@@ -122,24 +155,36 @@ begin
                 clear => clear_best,
                 enable => template_update_enable(template_id),
                 distance_in => template_distances(template_id),
-                index_in => read_address,
+                index_in => read_address_q,  -- index travels with its distance
                 best_distance => best_distances((template_id + 1) * 9 - 1 downto template_id * 9),
                 best_index => best_indices((template_id + 1) * 10 - 1 downto template_id * 10)
             );
     end generate;
 
-    best_selector_inst : entity work.best_template_selector
-        generic map (
-            TEMPLATE_COUNT => TEMPLATE_COUNT,
-            TEMPLATE_ID_WIDTH => 4
-        )
-        port map (
-            best_distances => best_distances,
-            best_indices => best_indices,
-            global_best_distance => global_best_distance_int,
-            global_best_template => global_best_template_int,
-            global_best_index => global_best_index_int
-        );
+best_selector_inst : entity work.best_template_selector
+    generic map (
+        TEMPLATE_COUNT => TEMPLATE_COUNT,
+        TEMPLATE_ID_WIDTH => 4
+    )
+    
+    port map (
+        clk => clk,
+        
+        -- Start the comparison
+        valid_in => selector_valid_in_q,  -- start the selector one clock later, when the final best values exist
+        
+        -- Packed minimum distances and corresponding indices
+        best_distances => best_distances,
+        best_indices => best_indices,
+
+        -- Indicates when the comparison is complete
+        valid_out => selector_valid_out,
+
+        -- Global best result
+        global_best_distance => global_best_distance_int,
+        global_best_template => global_best_template_int,
+        global_best_index => global_best_index_int
+    );
 
     global_best_distance <= global_best_distance_int;
     global_best_template <= global_best_template_int;
@@ -149,48 +194,77 @@ begin
     scan_done <= scan_done_reg;
     result_valid <= '1' when scan_state = FINISHED and aresetn = '1' else '0';
 
-    scan_process : process(clk)
-    begin
-        if rising_edge(clk) then
-            if aresetn = '0' then
-                scan_state <= WAIT_QUERY;
-                scan_address <= (others => '0');
-                read_address <= (others => '0');
-                read_valid <= '0';
-                scan_done_reg <= '0';
-                query_x_reg <= (others => '0');
-                query_y_reg <= (others => '0');
-            else
-                case scan_state is
-                    when WAIT_QUERY =>
-                        if query_valid = '1' then
-                            query_descriptor_reg <= query_descriptor;
-                            query_x_reg <= query_x;
-                            query_y_reg <= query_y;
-                            scan_address <= (others => '0');
-                            read_address <= (others => '0');
-                            read_valid <= '0';
-                            scan_done_reg <= '0';
-                            scan_state <= SCANNING;
-                        end if;
+    
+scan_process : process(clk)
+begin
+    if rising_edge(clk) then
 
-                    when SCANNING =>
+        -- Default: valid_in is a one-clock pulse
+        selector_valid_in <= '0';
+
+        if aresetn = '0' then
+            scan_state <= WAIT_QUERY;
+            scan_address <= (others => '0');
+            read_address <= (others => '0');
+            read_valid <= '0';
+            scan_done_reg <= '0';
+            query_descriptor_reg <= (others => '0');
+            query_x_reg <= (others => '0');
+            query_y_reg <= (others => '0');
+            selector_valid_in <= '0';
+
+        else
+            case scan_state is
+                when WAIT_QUERY =>
+                    read_valid <= '0';
+                    
+                    if query_valid = '1' then
+                        query_descriptor_reg <= query_descriptor;
+                        query_x_reg <= query_x;
+                        query_y_reg <= query_y;
+
+                        scan_address <= (others => '0');
+                        read_address <= (others => '0');
+
+                        scan_done_reg <= '0';
+
+                        scan_state <= SCANNING;
+                    end if;
+                    
+                when SCANNING =>
+
+                    if read_valid = '1' and
+                       read_address = to_unsigned(
+                           1023, read_address'length
+                       ) then
+                        -- Final distance is being processed
+                        read_valid <= '0';
+                        -- Start the global comparison
+                        selector_valid_in <= '1';
+                        -- Wait for selector result
+                        scan_state <= SELECTING;
+                    else
                         read_address <= scan_address;
                         read_valid <= '1';
-                        -- Finish after the last synchronous ROM result has been consumed.
-                        if read_valid = '1' and read_address = to_unsigned(1023, read_address'length) then
-                            scan_done_reg <= '1';
-                            scan_state <= FINISHED;
-                        else
-                            scan_address <= scan_address + 1;
-                        end if;
 
-                    when FINISHED =>
-                        if result_ready = '1' then
-                            scan_state <= WAIT_QUERY;
-                        end if;
-                end case;
-            end if;
+                        scan_address <= scan_address + 1;
+                    end if;
+
+                when SELECTING =>
+                    read_valid <= '0';
+                    
+                    if selector_valid_out = '1' then
+                        scan_done_reg <= '1';
+                        scan_state <= FINISHED;
+                    end if;
+
+                when FINISHED =>
+                    if result_ready = '1' then
+                        scan_state <= WAIT_QUERY;
+                    end if;
+            end case;
         end if;
-    end process;
+    end if;
+end process;
+
 end architecture rtl;
