@@ -7,8 +7,8 @@ Stage 2 renders a static pinhole camera against the WGS84 ellipsoid. The satelli
 ## Architecture
 
 1. `create_mosaic.py`: discovers Sentinel-2 SAFE products, creates a georeferenced RGB mosaic GeoTIFF and matching PNG. Visual mode selects native `TCI_10m` imagery and excludes preview/quality files.
-2. `tilt.py`: defines the static camera pose, intersects every sensor pixel ray with the WGS84 ellipsoid, transforms ground coordinates into the source mosaic CRS, samples the mosaic and writes a fixed 4056x3040 camera PNG/GeoTIFF plus JSON camera metadata.
-3. `crop.py`: projects a requested WGS84 coordinate into the saved camera image and crops around it. If the target is outside the mosaic, camera field of view or valid source coverage, it stops with an explicit error. Cropping cannot recover unseen ground.
+2. `tilt.py`: defines the static camera pose, intersects every sensor pixel ray with the WGS84 ellipsoid, transforms ground coordinates into the source mosaic CRS, samples the mosaic and writes a fixed 4056x3040 camera PNG/GeoTIFF plus JSON camera metadata. The off-nadir, look-azimuth and roll values are embedded in all three output file names (see *Output file naming*).
+3. `crop.py`: projects a requested WGS84 coordinate into the saved camera image and crops around it. Its input and output file names carry the same pose tag. If the target is outside the mosaic, camera field of view or valid source coverage, it stops with an explicit error. Cropping cannot recover unseen ground.
 
 ## Repository contents
 
@@ -37,6 +37,39 @@ python tilt.py
 python crop.py --center-latitude 57.049344 --center-longitude 9.922478 --width 4056 --height 3040
 ```
 
+`tilt.py` and `crop.py` also accept `--off-nadir-deg`, `--look-azimuth-deg` and `--roll-deg` to override the `config.py` values for a single run. File names follow the angles actually used, so you can render several poses side by side without overwriting earlier results:
+
+```bash
+python tilt.py --off-nadir-deg 20 --look-azimuth-deg 90 --roll-deg 5
+python crop.py --off-nadir-deg 20 --look-azimuth-deg 90 --roll-deg 5
+```
+
+`crop.py` must be given the same three angles as the `tilt.py` run it should crop, because they select which Stage-2 files it reads.
+
+## Output file naming
+
+The pointing parameters from `config.py` (`CAMERA_OFF_NADIR_DEG`, `CAMERA_LOOK_AZIMUTH_DEG`, `CAMERA_ROLL_DEG`) are appended to every Stage-2 and Stage-3 output file name, just before the extension, as `_nadir<N>_az<A>_roll<R>`. The paths in `config.py` (`TILT_OUTPUT_PNG`, `TILT_OUTPUT_TIFF`, `TILT_METADATA`, `CROP_OUTPUT_PNG`, `CROP_OUTPUT_TIFF`, `CROP_PREVIEW`) are *base names*; the tag is added at run time by `tag_path()` in `config.py`.
+
+| Setting | Tag |
+| --- | --- |
+| nadir 5, azimuth 0, roll 0 | `nadir5_az0_roll0` |
+| nadir 12.5, azimuth 135, roll -10 | `nadir12p5_az135_roll-10` |
+
+Rules:
+
+- Angles are in degrees, rounded to 3 decimals, trailing zeros removed.
+- The decimal point is written as `p` (so file names contain only one dot, before the extension). Negative values keep their `-`.
+- Example outputs for the default configuration:
+  - `simulated_camera_cloudy_4056x3040_nadir5_az0_roll0.png`
+  - `simulated_camera_cloudy_4056x3040_nadir5_az0_roll0.tif`
+  - `simulated_camera_cloudy_metadata_nadir5_az0_roll0.json`
+  - `geographic_crop_cloudy_nadir5_az0_roll0.png` / `.tif`
+  - `crop_target_preview_nadir5_az0_roll0.png`
+- A path passed explicitly on the command line (`--output-png`, `--output-tiff`, `--metadata`, `--preview-output`) is used exactly as given, with no tag added.
+- `crop.py` finds its input files from the angles (config values or `--off-nadir-deg` etc.) and labels its outputs with the pose stored in the Stage-2 metadata, so a crop is always named after the pose it was really made from.
+- The Stage-1 mosaic names are unchanged because they do not depend on camera pose.
+- The metadata JSON also stores the tag as `pose_tag`, and the Stage-2 GeoTIFF now records `ROLL_DEG` alongside `OFF_NADIR_DEG` and `LOOK_AZIMUTH_DEG`.
+
 ## Camera configuration
 
 Edit `config.py`:
@@ -46,7 +79,7 @@ CAMERA_POSITION_MODE = "target"  # target | fixed_subpoint
 CAMERA_ALTITUDE_M = 550_000.0
 CAMERA_TARGET_LATITUDE = 57.049344
 CAMERA_TARGET_LONGITUDE = 9.922478
-CAMERA_OFF_NADIR_DEG = 25.0
+CAMERA_OFF_NADIR_DEG = 5.0
 CAMERA_LOOK_AZIMUTH_DEG = 0.0  # 0=north, 90=east, clockwise from north
 CAMERA_ROLL_DEG = 0.0
 
@@ -55,6 +88,8 @@ CAMERA_SENSOR_HEIGHT_PX = 3040
 CAMERA_SENSOR_PIXEL_PITCH_UM = 1.55
 CAMERA_FOCAL_LENGTH_MM = 25.0
 ```
+
+Changing any of the three angles changes the output file names; see *Output file naming*.
 
 ### Target positioning mode
 

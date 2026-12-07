@@ -3,6 +3,9 @@
 The camera is stationary during an exposure. No orbital propagation is used.
 Coordinates are WGS84 longitude/latitude and altitude is ellipsoidal height.
 """
+from __future__ import annotations
+
+import math
 from pathlib import Path
 
 # -----------------------------------------------------------------------------
@@ -14,8 +17,10 @@ MOSAIC_MODE = "visual"              # visual: one TCI_10m per SAFE; analytical: 
 MOSAIC_TARGET_CRS = None             # None selects a suitable projected source CRS
 MOSAIC_OVERLAP_POLICY = "first"      # first | last
 MOSAIC_RESAMPLING = "bilinear"       # nearest | bilinear | cubic
-MOSAIC_OUTPUT = Path("../../assets/outputs_imageMosaicGenerator/mosaic_full_extent_34.1m_cloudy.tif")
-MOSAIC_PNG_OUTPUT = Path("../../assets/outputs_imageMosaicGenerator/mosaic_full_extent_cloudy.png")
+
+# Change this depending on wether you want to generate a mosaic with or without clouds.
+MOSAIC_OUTPUT = Path("../../assets/outputs_imageMosaicGenerator/full_nocloud.tif")
+MOSAIC_PNG_OUTPUT = Path("../../assets/outputs_imageMosaicGenerator/full_nocloud.png")
 VISUAL_STRETCH_LOWER_PERCENTILE = 2.0
 VISUAL_STRETCH_UPPER_PERCENTILE = 98.0
 VISUAL_STRETCH_SAMPLE_PIXELS = 10000
@@ -50,7 +55,7 @@ CAMERA_SUBPOINT_LONGITUDE = 9.9
 
 # Pointing angles. Azimuth is clockwise from true north at the subpoint:
 # 0=north, 90=east, 180=south, 270=west.
-CAMERA_OFF_NADIR_DEG = 50.0
+CAMERA_OFF_NADIR_DEG = 5.0
 CAMERA_LOOK_AZIMUTH_DEG = 0.0
 CAMERA_ROLL_DEG = 0.0
 
@@ -70,10 +75,16 @@ EARTH_SEMI_MINOR_AXIS_M = 6_356_752.314245
 EARTH_MODEL_NAME = "WGS84 ellipsoid"
 
 # Rendering controls. Rendering is chunked by sensor rows to bound memory.
+# NOTE: the Stage-2 and Stage-3 output paths below are *base* names. At run time
+# the pointing parameters are appended before the extension, e.g.
+#   simulated_camera_cloudy_4056x3040.png
+#   -> simulated_camera_cloudy_4056x3040_nadir5_az0_roll0.png
+# See pose_tag()/tag_path() at the bottom of this file. A path passed explicitly
+# on the command line (--output-png, --metadata, ...) is used verbatim.
 TILT_SOURCE_TIFF = MOSAIC_OUTPUT
-TILT_OUTPUT_PNG = Path("../../assets/outputs_imageMosaicGenerator/simulated_camera_cloudy_4056x3040.png")
-TILT_OUTPUT_TIFF = Path("../../assets/outputs_imageMosaicGenerator/simulated_camera_cloudy_4056x3040.tif")
-TILT_METADATA = Path("../../assets/outputs_imageMosaicGenerator/simulated_camera_cloudy_metadata.json")
+TILT_OUTPUT_PNG = Path("../../assets/outputs_imageMosaicGenerator/sim.png")
+TILT_OUTPUT_TIFF = Path("../../assets/outputs_imageMosaicGenerator/sim.tif")
+TILT_METADATA = Path("../../assets/outputs_imageMosaicGenerator/sim_metadata.json")
 TILT_INTERPOLATION = "linear"       # nearest | linear | cubic
 TILT_ROW_CHUNK = 64
 TILT_GCP_GRID_SIZE = 9
@@ -97,3 +108,38 @@ CROP_TARGET_ELLIPSOID_HEIGHT_M = 0.0
 CROP_TARGET_X_FRACTION = 0.5       # 0=left, 0.5=center, 1=right
 CROP_TARGET_Y_FRACTION = 0.5       # 0=top, 0.5=center, 1=bottom
 CROP_PREVIEW = Path("../../assets/outputs_imageMosaicGenerator/crop_target_preview.png")
+
+
+# -----------------------------------------------------------------------------
+# Output file naming — pointing parameters embedded in file names
+# -----------------------------------------------------------------------------
+def _format_angle(value: float) -> str:
+    """Filename-safe angle: 5.0 -> '5', 12.5 -> '12p5', -10 -> '-10'."""
+    value = float(value)
+    if not math.isfinite(value):
+        raise ValueError("Angles used in file names must be finite.")
+    value = round(value, 3)
+    if value == 0:                      # also normalises -0.0
+        value = 0.0
+    return f"{value:.3f}".rstrip("0").rstrip(".").replace(".", "p")
+
+
+def pose_tag(off_nadir_deg: float | None = None,
+             look_azimuth_deg: float | None = None,
+             roll_deg: float | None = None) -> str:
+    """Return e.g. 'nadir5_az0_roll0' (values default to the config.py settings)."""
+    off_nadir_deg = CAMERA_OFF_NADIR_DEG if off_nadir_deg is None else off_nadir_deg
+    look_azimuth_deg = CAMERA_LOOK_AZIMUTH_DEG if look_azimuth_deg is None else look_azimuth_deg
+    roll_deg = CAMERA_ROLL_DEG if roll_deg is None else roll_deg
+    return (f"nadir{_format_angle(off_nadir_deg)}"
+            f"_az{_format_angle(look_azimuth_deg)}"
+            f"_roll{_format_angle(roll_deg)}")
+
+
+def tag_path(path: Path | str, off_nadir_deg: float | None = None,
+             look_azimuth_deg: float | None = None,
+             roll_deg: float | None = None) -> Path:
+    """Insert the pose tag before the file extension: 'a/b.png' -> 'a/b_<tag>.png'."""
+    path = Path(path)
+    tag = pose_tag(off_nadir_deg, look_azimuth_deg, roll_deg)
+    return path.with_name(f"{path.stem}_{tag}{path.suffix}")
