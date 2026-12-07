@@ -107,8 +107,8 @@ begin
     kridt_rom : entity work.template_rom
         generic map (ADDR_W => 10, INIT_FILE => TEMPLATE_DIR & "Kridt.mem")
         port map (clk => clk, addr => scan_address, dout => template_descriptors(3));
-    livoe_rom : entity work.template_rom
-        generic map (ADDR_W => 10, INIT_FILE => TEMPLATE_DIR & "livoe.mem")
+    frederikshavn_rom : entity work.template_rom
+        generic map (ADDR_W => 10, INIT_FILE => TEMPLATE_DIR & "frederikshavn.mem")
         port map (clk => clk, addr => scan_address, dout => template_descriptors(4));
     lundoe_rom : entity work.template_rom
         generic map (ADDR_W => 10, INIT_FILE => TEMPLATE_DIR & "lundoe.mem")
