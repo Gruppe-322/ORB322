@@ -29,7 +29,8 @@ const map<string, wstring> templates = {
     {"livoe", L"assets/templates/liv\u00F8.png"},
     {"lundoe", L"assets/templates/lund\u00F8.png"},
     {"testcenter", L"assets/templates/testcenter.png"},
-    {"nordjylland", L"assets/Nordjyland.png"}
+    {"nordjylland", L"assets/Nordjyland.png"},
+    {"mariagerFjord", L"assets/templates/MariagerFjord.png"}
 };
 
 Mat load_grayscale(const wstring &path)
