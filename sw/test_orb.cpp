@@ -35,7 +35,7 @@ Mat load_unicode_grayscale(const wchar_t *path)
 const map<string, Mat> templates = {
     {"Aalborg.png", load_unicode_grayscale(L"assets/templates/gamle assets/Aalborg.png")},
     {"Egholm.png", load_unicode_grayscale(L"assets/templates/gamle assets/Egholm.png")},
-    {"Fredrikshavn.png", load_unicode_grayscale(L"assets/templates/gamle assets/Fredrikshavn.png")},
+    {"frederikshavn.png", load_unicode_grayscale(L"assets/templates/frederikshavn.png")},
     {"Kridt.png", load_unicode_grayscale(L"assets/templates/gamle assets/Kridt.png")},
     {"ThatPlaceYouKnow.png", load_unicode_grayscale(L"assets/templates/gamle assets/ThatPlaceYouKnow.png")},
     {"borreholm.png", load_unicode_grayscale(L"assets/templates/borreholm.png")},
