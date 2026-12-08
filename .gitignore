@@ -46,6 +46,12 @@ __pycache__/
 venv/
 env/
 
+# Generated test pictures (several GB, regenerate with tools/imageMosaicGenerator/render_attitude_set.py).
+# Everything in test_images is ignored except the .csv result files.
+test_images/**
+!test_images/**/
+!test_images/**/*.csv
+
 # Windows metadata
 Thumbs.db
 Desktop.ini
