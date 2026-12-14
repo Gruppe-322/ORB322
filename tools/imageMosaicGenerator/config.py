@@ -42,7 +42,7 @@ EXCLUDED_PRODUCT_FOLDERS = {
 #   "fixed_subpoint": fix the satellite's ground subpoint, then point the
 #                     camera using the requested off-nadir and look azimuth.
 CAMERA_POSITION_MODE = "target"
-CAMERA_ALTITUDE_M = 550_000.0
+CAMERA_ALTITUDE_M = 650_000.0
 
 # Target mode: default target is Aalborg, Denmark (WGS84).
 CAMERA_TARGET_LATITUDE = 57.049344
