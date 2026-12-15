@@ -5,14 +5,31 @@ Run from tools/imageMosaicGenerator:
     python render_attitude_set.py --verify-only   only check an existing folder
     python render_attitude_set.py --nadir 45 50 --out ../../test_images/attitude_45_50
                                                   other tilt angles (use a new folder)
+    python render_attitude_set.py --azimuth 0 90 180 270 --rolls 4 --out ../../test_images/azimuth
+                                                  other look directions (azimuths) and fewer rolls
+    python render_attitude_set.py --azimuth 0 45 90 135 180 225 270 315 --rolls 5 --stagger --out ../../test_images/attitude_azimuth
+                                                  9 tilts x 8 azimuths x 5 staggered rolls = 360 pictures
+    python render_attitude_set.py --source-tiff ../../assets/outputs_imageMosaicGenerator/full_2026-03.tif --out ../../test_images/attitude_2026-03
+                                                  same poses, but rendered from another mosaic (other date / sensor)
 
-Default: 9 tilt angles x 20 rolls (18 degrees apart) = 180 pictures in test_images/attitude_20rolls.
+Default: 9 tilt angles x 1 azimuth (0) x 20 rolls (18 degrees apart) = 180 pictures
+in test_images/attitude_20rolls.
+Tilt (--nadir): how far the camera points away from straight down.
+Azimuth (--azimuth): which compass direction it tilts toward (0 = north, 90 = east, ...).
+Roll (--rolls): how far the camera is turned about its own axis (N rolls spread evenly over 360 degrees).
+--stagger shifts the rolls a little for each azimuth, so that together the azimuths cover many
+different roll directions: with 8 azimuths and 5 rolls (72 degrees apart) azimuth 0 gets rolls
+0, 72, 144, ..., azimuth 45 gets 9, 81, 153, ..., azimuth 90 gets 18, 90, 162, ... and so on.
+Source (--source-tiff): the georeferenced RGB mosaic the pictures are rendered from (default:
+TILT_SOURCE_TIFF in config.py). Use one folder per source. The name of the source is written to
+SOURCE.txt in the folder and is stored in every metadata file ("source_geotiff").
 .tif files go to a "tif" subfolder, so the main folder only holds what test_1_main needs (.png + .json).
 
 The check makes sure that:
   - the folder holds exactly the expected pictures (no extra or leftover ones)
   - every .png opens and is 4056 x 3040
-  - every picture has its metadata, and the metadata has the right tilt and roll
+  - every picture has its metadata, and the metadata has the right tilt, azimuth and roll
+  - every picture was rendered from the same source mosaic as requested (no mixed sources)
 It also writes SHA256SUMS. After copying to the board, check the copy there with:
     sha256sum -c SHA256SUMS
 """
@@ -25,15 +42,33 @@ from pathlib import Path
 
 import cv2
 
+from config import TILT_SOURCE_TIFF
+
 NADIR_ANGLES = [0, 5, 10, 15, 20, 25, 30, 35, 40]
+AZIMUTHS = [0]
 N_ROLLS = 20
-ROLL_ANGLES = [i * 360 / N_ROLLS for i in range(N_ROLLS)]  # 0, 18, 36, ... 342
 OUT = Path(__file__).resolve().parents[2] / "test_images" / "attitude_20rolls"
 WIDTH, HEIGHT = 4056, 3040
+SCRIPT_DIR = Path(__file__).resolve().parent
+DEFAULT_SOURCE = (SCRIPT_DIR / TILT_SOURCE_TIFF).resolve()
 
 
-def tag(nadir, roll):
-    return f"nadir{nadir:g}_az0_roll{roll:g}"
+def tag(nadir, az, roll):
+    return f"nadir{nadir:g}_az{az:g}_roll{roll:g}"
+
+
+def roll_angles(n_rolls, azimuths, stagger):
+    """Rolls for each azimuth: n_rolls evenly over 360, shifted per azimuth when stagger is on."""
+    step = 360 / n_rolls
+    out = {}
+    for j, az in enumerate(azimuths):
+        offset = j * step / len(azimuths) if stagger else 0.0
+        out[az] = [round(offset + i * step, 6) for i in range(n_rolls)]
+    return out
+
+
+def poses(nadirs, azimuths, rolls):
+    return [(n, a, r) for n in nadirs for a in azimuths for r in rolls[a]]
 
 
 def png_ok(path):
@@ -42,32 +77,32 @@ def png_ok(path):
     return img is not None and img.shape[1] == WIDTH and img.shape[0] == HEIGHT
 
 
-def render(out, NADIR_ANGLES):
+def render(out, pose_list, source):
     (out / "tif").mkdir(parents=True, exist_ok=True)
-    total = len(NADIR_ANGLES) * len(ROLL_ANGLES)
-    n = 0
-    for nadir in NADIR_ANGLES:
-        for roll in ROLL_ANGLES:
-            n += 1
-            t = tag(nadir, roll)
-            png = out / f"sim_{t}.png"
-            meta = out / f"sim_metadata_{t}.json"
-            if png.exists() and meta.exists() and png_ok(png):
-                print(f"[{n}/{total}] {t} already done")
-                continue
-            print(f"[{n}/{total}] rendering {t}")
-            subprocess.run([
-                sys.executable, "tilt.py",
-                "--off-nadir-deg", str(nadir),
-                "--roll-deg", str(roll),
-                "--output-png", str(png),
-                "--output-tiff", str(out / "tif" / f"sim_{t}.tif"),
-                "--metadata", str(meta),
-            ], check=True)
+    (out / "SOURCE.txt").write_text(f"{source.name}\n{source}\n", encoding="utf-8")
+    total = len(pose_list)
+    for i, (nadir, az, roll) in enumerate(pose_list, 1):
+        t = tag(nadir, az, roll)
+        png = out / f"sim_{t}.png"
+        meta = out / f"sim_metadata_{t}.json"
+        if png.exists() and meta.exists() and png_ok(png):
+            print(f"[{i}/{total}] {t} already done")
+            continue
+        print(f"[{i}/{total}] rendering {t}")
+        subprocess.run([
+            sys.executable, str(SCRIPT_DIR / "tilt.py"),
+            "--source-tiff", str(source),
+            "--off-nadir-deg", str(nadir),
+            "--look-azimuth-deg", str(az),
+            "--roll-deg", str(roll),
+            "--output-png", str(png),
+            "--output-tiff", str(out / "tif" / f"sim_{t}.tif"),
+            "--metadata", str(meta),
+        ], check=True, cwd=SCRIPT_DIR)
 
 
-def verify(out, NADIR_ANGLES):
-    expected = {tag(n, r): (n, r) for n in NADIR_ANGLES for r in ROLL_ANGLES}
+def verify(out, pose_list, nadirs, azimuths, rolls, source):
+    expected = {tag(*p): p for p in pose_list}
     problems = []
 
     # Leftovers: pictures in the folder that do not belong to this set
@@ -76,7 +111,7 @@ def verify(out, NADIR_ANGLES):
         if t not in expected:
             problems.append(f"extra picture (not part of the set): {p.name}")
 
-    for t, (nadir, roll) in expected.items():
+    for t, (nadir, az, roll) in expected.items():
         png = out / f"sim_{t}.png"
         meta = out / f"sim_metadata_{t}.json"
         if not png.exists():
@@ -87,15 +122,23 @@ def verify(out, NADIR_ANGLES):
         if not meta.exists():
             problems.append(f"missing metadata: {meta.name}")
             continue
-        cam = json.loads(meta.read_text()).get("camera", {})
-        if abs(cam.get("requested_off_nadir_deg", -1) - nadir) > 1e-6 or abs(cam.get("roll_deg", -1) - roll) > 1e-6:
+        metadata = json.loads(meta.read_text())
+        cam = metadata.get("camera", {})
+        if (abs(cam.get("requested_off_nadir_deg", -1) - nadir) > 1e-6
+                or abs(cam.get("look_azimuth_deg", -1) - az) > 1e-6
+                or abs(cam.get("roll_deg", -1) - roll) > 1e-6):
             problems.append(f"metadata does not match the name: {meta.name}")
+        # Compare file names only, so sets rendered on another computer still pass
+        used = Path(metadata.get("source_geotiff", "")).name
+        if used != source.name:
+            problems.append(f"rendered from another source ({used or 'unknown'}, expected {source.name}): {meta.name}")
 
-    # Per angle count
+    # Count per tilt and azimuth
     print()
-    for nadir in NADIR_ANGLES:
-        ok = sum((out / f"sim_{tag(nadir, r)}.png").exists() for r in ROLL_ANGLES)
-        print(f"nadir {nadir:2g}: {ok}/{len(ROLL_ANGLES)} pictures")
+    for nadir in nadirs:
+        for az in azimuths:
+            ok = sum((out / f"sim_{tag(nadir, az, r)}.png").exists() for r in rolls[az])
+            print(f"nadir {nadir:2g}  azimuth {az:3g}: {ok}/{len(rolls[az])} pictures")
 
     if problems:
         print(f"\nNOT OK - {len(problems)} problem(s):")
@@ -122,13 +165,35 @@ def main():
     ap.add_argument("--verify-only", action="store_true", help="only check the folder, render nothing")
     ap.add_argument("--nadir", type=float, nargs="+", default=NADIR_ANGLES,
                     help=f"tilt angles in degrees (default {NADIR_ANGLES})")
+    ap.add_argument("--azimuth", type=float, nargs="+", default=AZIMUTHS,
+                    help=f"look directions in degrees, 0-359.99, 0 = north, 90 = east (default {AZIMUTHS})")
+    ap.add_argument("--rolls", type=int, default=N_ROLLS,
+                    help=f"number of rolls, spread evenly over 360 degrees (default {N_ROLLS})")
+    ap.add_argument("--source-tiff", type=Path, default=DEFAULT_SOURCE,
+                    help=f"mosaic GeoTIFF to render from (default {DEFAULT_SOURCE.name} from config.py)")
+    ap.add_argument("--stagger", action="store_true",
+                    help="shift the rolls for each azimuth so the azimuths together cover more roll directions")
     args = ap.parse_args()
+    for a in args.azimuth:
+        if not 0 <= a < 360:
+            ap.error(f"azimuth must be 0-359.99, got {a:g}")
+    if args.rolls < 1:
+        ap.error("--rolls must be at least 1")
+    source = args.source_tiff.resolve()
+    if not args.verify_only and not source.is_file():
+        ap.error(f"source mosaic not found: {source}")
+    rolls = roll_angles(args.rolls, args.azimuth, args.stagger)
+    pose_list = poses(args.nadir, args.azimuth, rolls)
+
     print(f"Folder: {args.out}")
-    nadir = args.nadir
-    print(f"{len(nadir)} angles x {len(ROLL_ANGLES)} rolls = {len(nadir) * len(ROLL_ANGLES)} pictures")
+    print(f"Source: {source}")
+    print(f"{len(args.nadir)} tilts x {len(args.azimuth)} azimuths x {args.rolls} rolls"
+          f"{' (staggered)' if args.stagger else ''} = {len(pose_list)} pictures")
+    for az in args.azimuth:
+        print(f"  azimuth {az:3g}: rolls {', '.join(f'{r:g}' for r in rolls[az])}")
     if not args.verify_only:
-        render(args.out, nadir)
-    sys.exit(0 if verify(args.out, nadir) else 1)
+        render(args.out, pose_list, source)
+    sys.exit(0 if verify(args.out, pose_list, args.nadir, args.azimuth, rolls, source) else 1)
 
 
 if __name__ == "__main__":
