@@ -1,4 +1,4 @@
-// Run the single-template ORB pipeline once and report stage timings.
+// Time single-scale FAST, orientation and ORB descriptors for one template.
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -19,14 +19,69 @@ using BenchmarkClock = chrono::steady_clock;
 constexpr size_t RUN_COUNT = 1;
 constexpr int DISTANCE_CUTOFF = 30;
 
+// Mirror sw/rBRIEF/main.cpp while keeping this benchmark standalone on the board.
+constexpr int FAST_THRESHOLD = 30;
+constexpr size_t MAX_KEYPOINTS = 30000;
+constexpr int BORDER = 31;
+constexpr int PATCH_HALF = 15;
+constexpr int N_ANGLE_STEPS = 30;
+
+void detectKeypoints(const Mat &image, vector<KeyPoint> &keypoints)
+{
+    cv::FAST(image, keypoints, FAST_THRESHOLD, true, FastFeatureDetector::TYPE_9_16);
+    KeyPointsFilter::runByImageBorder(keypoints, image.size(), BORDER);
+    if (keypoints.size() > MAX_KEYPOINTS)
+    {
+        stable_sort(keypoints.begin(), keypoints.end(), [](const KeyPoint &a, const KeyPoint &b)
+        {
+            return a.response > b.response;
+        });
+        keypoints.resize(MAX_KEYPOINTS);
+    }
+    sort(keypoints.begin(), keypoints.end(), [](const KeyPoint &a, const KeyPoint &b)
+    {
+        const long ay = lroundf(a.pt.y), by = lroundf(b.pt.y);
+        return ay != by ? ay < by : lroundf(a.pt.x) < lroundf(b.pt.x);
+    });
+}
+
+// FAST leaves angle unset. ORB::compute expects the supplied angles in degrees.
+void orientKeypoints(const Mat &image, vector<KeyPoint> &keypoints)
+{
+    constexpr double stepDegrees = 360.0 / N_ANGLE_STEPS;
+    for (KeyPoint &kp : keypoints)
+    {
+        const int x = lroundf(kp.pt.x), y = lroundf(kp.pt.y);
+        long m10 = 0, m01 = 0;
+        for (int dy = -PATCH_HALF; dy <= PATCH_HALF; ++dy)
+        {
+            for (int dx = -PATCH_HALF; dx <= PATCH_HALF; ++dx)
+            {
+                if (dx * dx + dy * dy > PATCH_HALF * PATCH_HALF)
+                    continue;
+                const int pixel = image.at<uchar>(y + dy, x + dx);
+                m10 += dx * pixel;
+                m01 += dy * pixel;
+            }
+        }
+        double angle = atan2(double(m01), double(m10)) * 180.0 / CV_PI;
+        if (angle < 0.0)
+            angle += 360.0;
+        const int step = static_cast<int>(floor(angle / stepDegrees + 0.5)) % N_ANGLE_STEPS;
+        kp.angle = static_cast<float>(step * stepDegrees);
+    }
+}
+
 enum Stage
 {
     LOAD_QUERY,
     PREPARE_OUTPUT,
     LOAD_TEMPLATE,
     DETECT_QUERY,
+    ORIENT_QUERY,
     COMPUTE_QUERY,
     DETECT_TEMPLATE,
+    ORIENT_TEMPLATE,
     COMPUTE_TEMPLATE,
     MATCH_BF,
     DISTANCE_FILTER,
@@ -108,8 +163,10 @@ try
         {"prepare_output", queryPath},
         {"load_image", templatePath},
         {"detect_keypoints", queryPath},
+        {"orient_keypoints", queryPath},
         {"compute_descriptors", queryPath},
         {"detect_keypoints", templatePath},
+        {"orient_keypoints", templatePath},
         {"compute_descriptors", templatePath},
         {"match_bf", templatePath},
         {"distance_filter", templatePath},
@@ -119,7 +176,6 @@ try
     array<array<double, RUN_COUNT>, STAGE_COUNT> timings{};
     array<array<size_t, RUN_COUNT>, STAGE_COUNT> counts{};
 
-    const auto detector = ORB::create(30000);
     const auto extractor = ORB::create();
     const auto matcher = BFMatcher::create(NORM_HAMMING, false);
 
@@ -164,7 +220,12 @@ try
         Mat queryDescriptors, templateDescriptors;
         measure(DETECT_QUERY, [&]
         {
-            detector->detect(queryImage, queryKeypoints);
+            detectKeypoints(queryImage, queryKeypoints);
+            return queryKeypoints.size();
+        });
+        measure(ORIENT_QUERY, [&]
+        {
+            orientKeypoints(queryImage, queryKeypoints);
             return queryKeypoints.size();
         });
         measure(COMPUTE_QUERY, [&]
@@ -176,7 +237,12 @@ try
         });
         measure(DETECT_TEMPLATE, [&]
         {
-            detector->detect(templateImage, templateKeypoints);
+            detectKeypoints(templateImage, templateKeypoints);
+            return templateKeypoints.size();
+        });
+        measure(ORIENT_TEMPLATE, [&]
+        {
+            orientKeypoints(templateImage, templateKeypoints);
             return templateKeypoints.size();
         });
         measure(COMPUTE_TEMPLATE, [&]
