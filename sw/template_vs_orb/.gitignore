@@ -1,0 +1,12 @@
+/Software/comparison_results/
+/Software/live_results/
+/Software/orb/results/
+/Software/orb/orb_result.png
+/Software/templateMatching/rotatedTemplate/
+/Software/templateMatching/selected_templates/
+/Software/templateMatching/selected_template_center.json
+/Software/templateMatching/*_comparison.csv
+/Software/templateMatching/*_statistics.csv
+/Software/templateMatching/*_validation.csv
+/Software/match.png
+/Software/matchResult.png
