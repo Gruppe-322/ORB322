@@ -1,0 +1,2 @@
+full_nocloud.tif
+C:\Users\jeppe\AAU_Local\ORB322\assets\outputs_imageMosaicGenerator\full_nocloud.tif

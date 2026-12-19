@@ -1,7 +1,9 @@
 /*
  * Kompilér:  g++ -O2 -Wall -Wextra oFAST.cpp -o orb_run -I/usr/include/opencv4 \
  *                -lopencv_core -lopencv_imgproc -lopencv_imgcodecs -lopencv_features2d
- * Kør:       sudo ./orb_run billede.png
+ * Kør:       sudo ./orb_run billede.png [bredde længde [højde_m]]
+ *            fx  sudo ./orb_run billede.png 57.047918 9.918557 550000
+ *            Uden position bruges SAT_POS_LA/LO og SAT_ALTITUDE_M (Nordjyland.png).
  */
 
 #include <algorithm>
@@ -59,7 +61,7 @@
 /* Templates: samme rækkefølge som ROM'erne i feature_matching_top.vhd */
 #define N_TEMPLATES 8
 static const char *TEMPLATE_NAMES[N_TEMPLATES] = {
-    "borreholm", "dory", "hals", "Kridt", "livoe", "lundoe", "testcenter", "ThatPlaceYouKnow"};
+    "borreholm", "dory", "hals", "Kridt", "frederikshavn", "lundoe", "testcenter", "mariager_fjord"};
 
 /* Matches med større Hamming-afstand end dette ignoreres (justér efter første kørsel) */
 #define MAX_DISTANCE 30
@@ -73,8 +75,8 @@ static const char *TEMPLATE_NAMES[N_TEMPLATES] = {
 
 /* Størrelse (bredde x højde i pixels) af template-billedet hver ROM er lavet fra.
  * Boksen tegnes i denne størrelse. Samme rækkefølge som TEMPLATE_NAMES. */
-static const int TEMPLATE_W[N_TEMPLATES] = {316, 355, 308, 167, 315, 316, 301, 235};
-static const int TEMPLATE_H[N_TEMPLATES] = {237, 266, 231, 167, 236, 237, 226, 235};
+static const int TEMPLATE_W[N_TEMPLATES] = {316, 355, 308, 167, 205, 316, 301, 201};
+static const int TEMPLATE_H[N_TEMPLATES] = {237, 266, 231, 167, 205, 237, 226, 201};
 
 /* Én lys farve pr. template, så den kan ses på det mørke kort (OpenCV-rækkefølge: B, G, R) */
 static const cv::Scalar TEMPLATE_COLORS[N_TEMPLATES] = {
@@ -114,13 +116,13 @@ static const double TEMPLATE_LAT[N_TEMPLATES] = {
     56.825818, /* dory             (424,0 / 2255,5) */
     56.980815, /* hals             (2736,5 / 1727,0) */
     57.048151, /* Kridt            (2152,0 / 1517,0) */
-    56.883672, /* livoe            (586,0 / 2066,5) */
+    57.441125, /* frederikshavn */
     56.643910, /* lundoe           (662,5 / 2849,0) */
     57.063792, /* testcenter       (189,0 / 1478,5) */
-    56.988333, /* ThatPlaceYouKnow (887,0 / 1724,0) - samme sted som borreholm! */
+    56.712793, /* mariager_fjord */
 };
 static const double TEMPLATE_LON[N_TEMPLATES] = {
-    9.257693, 9.017177, 10.314718, 9.988544, 9.107858, 9.149709, 8.885147, 9.277070,
+    9.257693, 9.017177, 10.314718, 9.988544, 10.543960, 9.149709, 8.885147, 10.120675,
 };
 
 #define DMA_ADDR 0x40400000u /* fra Address Editor i Vivado */
@@ -741,14 +743,23 @@ struct AttitudeSetup
     Vec3 nadir_ecef; /* enhedsvektor lige ned under satellitten */
 };
 
-/* Opsætning ud fra #define'erne øverst (FOCAL_LENGTH, SAT_POS_LA/LO, SAT_ALTITUDE_M) */
-static AttitudeSetup attitude_setup_from_config(void)
+/* Opsætning for en satellit med fodpunkt (lat, lon) og højden alt_m.
+ * Uden argumenter på kommandolinjen bruges SAT_POS_LA/LO og SAT_ALTITUDE_M. */
+static AttitudeSetup attitude_setup(double lat_deg, double lon_deg, double alt_m)
 {
     AttitudeSetup s;
     s.cam = CameraParams{UNIT_CELL_SIZE, FOCAL_LENGTH, IMG_WIDTH, IMG_HEIGHT};
-    s.P_sat = latlon_to_ecef(SAT_POS_LA, SAT_POS_LO, SAT_ALTITUDE_M);
-    s.nadir_ecef = local_up_ecef(SAT_POS_LA, SAT_POS_LO) * -1.0;
+    s.P_sat = latlon_to_ecef(lat_deg, lon_deg, alt_m);
+    s.nadir_ecef = local_up_ecef(lat_deg, lon_deg) * -1.0;
     return s;
+}
+
+/* Tal fra kommandolinjen. Returnerer false, hvis teksten ikke er et helt tal. */
+static bool parse_number(const char *text, double &value)
+{
+    char *end = NULL;
+    value = strtod(text, &end);
+    return end != text && *end == '\0' && std::isfinite(value);
 }
 
 /* Bind det hele sammen: fundne landmarks -> vektorpar -> RANSAC/TRIAD -> nadir-vinkel.
@@ -799,11 +810,38 @@ static bool estimate_attitude(const std::vector<Landmark> &landmarks, const Atti
  * ====================================================================== */
 int main(int argc, char **argv)
 {
-    if (argc < 2) /*mindst 2 argumenter ved opstart af programmet*/
+    /* billede, evt. + bredde længde, evt. + højde */
+    if (argc != 2 && argc != 4 && argc != 5)
     {
-        printf("Brug: %s billede.png\n", argv[0]);
+        printf("Brug: %s billede.png [bredde længde [højde_m]]\n", argv[0]);
+        printf("  bredde/længde: satellittens fodpunkt i grader (WGS84), fx 57.047918 9.918557\n");
+        printf("  højde_m: satellittens højde over ellipsoiden i meter (standard %.0f)\n", SAT_ALTITUDE_M);
+        printf("  Uden position bruges %.6f %.6f (Nordjyland.png)\n", SAT_POS_LA, SAT_POS_LO);
         return 1;
     }
+
+    /* Satellittens position: fra kommandolinjen, ellers fra #define'erne øverst */
+    double sat_lat = SAT_POS_LA, sat_lon = SAT_POS_LO, sat_alt = SAT_ALTITUDE_M;
+    if (argc >= 4)
+    {
+        if (!parse_number(argv[2], sat_lat) || !parse_number(argv[3], sat_lon) ||
+            sat_lat < -90.0 || sat_lat > 90.0 || sat_lon < -180.0 || sat_lon > 180.0)
+        {
+            printf("Ugyldig position: '%s' '%s' (bredde -90..90, længde -180..180 grader)\n",
+                   argv[2], argv[3]);
+            return 1;
+        }
+    }
+    if (argc == 5)
+    {
+        if (!parse_number(argv[4], sat_alt) || sat_alt <= 0.0)
+        {
+            printf("Ugyldig højde: '%s' (meter, større end 0)\n", argv[4]);
+            return 1;
+        }
+    }
+    printf("Satellit: %.6f N, %.6f E, %.0f m %s\n", sat_lat, sat_lon, sat_alt,
+           argc >= 4 ? "(fra kommandolinjen)" : "(standard fra #define)");
 
     /* Indlæs billedet */
     double t_start = now_ms(); /*tid*/
@@ -897,7 +935,7 @@ int main(int argc, char **argv)
     /* Trin 5: attitude */
     Mat3 A_hat{};
     double nadir_deg = 0.0;
-    if (estimate_attitude(landmarks, attitude_setup_from_config(), A_hat, nadir_deg))
+    if (estimate_attitude(landmarks, attitude_setup(sat_lat, sat_lon, sat_alt), A_hat, nadir_deg))
     {
         printf("Rotationsmatrix A (kamera -> ECEF):\n");
         for (int r = 0; r < 3; r++)

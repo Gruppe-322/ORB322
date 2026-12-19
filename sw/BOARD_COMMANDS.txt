@@ -1,0 +1,38 @@
+# ZedBoard commands. Everything lives in ~/orb on the board.
+# Two separate bitstreams: ORB (orb_system_wrapper.bit.bin) and HDMI (hdmi_system_wrapper.bit.bin).
+
+
+# ---- PC (PowerShell): copy files to the board --------------------------------
+
+scp C:\Users\jeppe\AAU_Local\ORB322\sw\rBRIEF\oFAST.cpp root@192.168.0.100:~/orb/
+scp C:\Users\jeppe\AAU_Local\ORB322\hw\build\orb_fpga.runs\impl_1\orb_system_wrapper.bit.bin root@192.168.0.100:~/orb/
+scp C:\Users\jeppe\AAU_Local\ORB322\sw\hdmi\prebuilt\hdmi_system_wrapper.bit.bin root@192.168.0.100:~/orb/
+scp C:\Users\jeppe\AAU_Local\ORB322\sw\hdmi\tools\hdmi_start.sh root@192.168.0.100:~/orb/
+ssh root@192.168.0.100
+
+
+# ---- Board: build ORB ---------------------------------------------------------
+
+cd ~/orb
+g++ -O2 -Wall -Wextra oFAST.cpp -o orb_run -I/usr/include/opencv4 -lopencv_core -lopencv_imgproc -lopencv_imgcodecs -lopencv_features2d
+
+
+# ---- Board: run ORB -----------------------------------------------------------
+
+cd ~/orb
+fpgautil -b orb_system_wrapper.bit.bin
+./orb_run simulated_camera_nocloud_4056x3040.png
+./orb_run simulated_camera_nocloud_4056x3040.png 57.047918 9.918557 550000
+
+
+# ---- Board: HDMI --------------------------------------------------------------
+
+cd ~/orb
+sh hdmi_start.sh simulated_camera_nocloud_4056x3040.png
+
+
+# ---- Board: stop HDMI before loading the ORB bitstream again ------------------
+
+devmem 0x43000000 32 0
+devmem 0x43000000 32 4
+fpgautil -b orb_system_wrapper.bit.bin

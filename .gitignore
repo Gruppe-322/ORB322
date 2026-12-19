@@ -46,6 +46,12 @@ __pycache__/
 venv/
 env/
 
+# Generated test pictures (several GB, regenerate with tools/imageMosaicGenerator/render_attitude_set.py).
+# Everything in test_images is ignored except the .csv result files.
+test_images/**
+!test_images/**/
+!test_images/**/*.csv
+
 # Windows metadata
 Thumbs.db
 Desktop.ini
@@ -53,3 +59,8 @@ Desktop.ini
 # Local editor settings and preserved exports
 /.vscode/
 /.local-archive/
+
+# Compiled programs, generated block design, report drafts
+*.exe
+hw/shared_bd/orb_system/
+report_test_sections/
