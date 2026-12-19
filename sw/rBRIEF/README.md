@@ -54,3 +54,56 @@ Keypoints whose patch would go outside the image are skipped.
   ...         (8 descriptor words in total)
   ```
   Compare this file directly with the FPGA / simulation output.
+
+## Blur batch test
+
+`Blur_test.cpp` runs the existing `orb_run` executable once for every generated
+`sim_*_blur_step_*.png` image under a supplied directory. It does not contain
+or modify the FAST, oFAST, rBRIEF, matching or attitude algorithms. Build it
+beside `orb_run`:
+
+```bash
+g++ -std=c++17 -O2 -Wall -Wextra Blur_test.cpp -o Blur_test
+sudo ./Blur_test ../../test_images/your_motion_blur_run_folder
+```
+
+For each image, the JSON sidecar supplies the satellite subpoint latitude,
+longitude and altitude. `Blur_test` passes these to `orb_run` in that order
+after the image path. It requires an `orb_run` build that supports
+`orb_run image.png latitude longitude [altitude_m]` and confirms the reported
+position before accepting results; an executable that ignores or rejects the
+coordinates causes the batch to stop.
+
+The generated images' JSON sidecars also provide the entered start tilt as the
+reference value. Results are saved under `Blur_test_results/` in the input folder:
+
+- `results.csv` has one row per image with blur step, roll, keypoints, template
+  count, nadir estimate, absolute error from the entered start tilt and a
+  compact summary of each template's matches, retained points and center.
+- `averages.csv` includes averages by start tilt + roll over blur steps, and
+  by start tilt + blur step over roll slices. It also summarizes template
+  detection rates and match counts. Step 00 is included as the unblurred
+  reference.
+
+`Blur_test` calls the already-built `orb_run` and does not duplicate its
+algorithms. `orb_run` writes one `output.jpg` in `Blur_test_results/`, which is
+overwritten on each run. The CSV error compares nadir-angle magnitudes only;
+the existing `orb_run` attitude method is unchanged.
+
+From the repository root, generate the LaTeX report with:
+
+```bash
+python tests/generate_blur_tables.py tests/results.csv
+```
+
+In addition to the per-scenario tables, this writes
+`tests/latex_tables/blur_matrix_tables.tex`. Its matrices use start tilt for
+columns and blur angle for rows. For each dataset, the tables report attitude
+determinations within 5 degrees, mean absolute attitude error, worst absolute
+attitude error, and average detected templates per image. The attitude
+determination counts are shown out of the number of roll observations (five in
+the current test set); the mean template count is described relative to the
+available templates. Captions identify each image set by its acquisition
+timing relative to the template imagery, rather than by internal mosaic key.
+Generation stops if any unblurred scenario has a mean attitude error greater
+than 5 degrees.

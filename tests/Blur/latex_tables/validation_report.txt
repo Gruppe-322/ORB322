@@ -1,0 +1,19 @@
+Input results: C:\Users\andyt\GitHub_Projekter\ORB322\tests\results.csv
+Input averages: C:\Users\andyt\GitHub_Projekter\ORB322\tests\averages.csv
+Image rows validated: 455
+Mosaic/start-nadir/azimuth scenarios: 7
+Blur-step groups: 91
+Averages groups cross-checked: 91
+All ORB exit codes are zero; each step has the same unique roll set.
+Attitude means are calculated only from rows with nadir estimates; the valid-attitude count is retained in the overview.
+Keypoint standard deviation is the population standard deviation across the tested roll orientations.
+All unblurred scenario mean attitude errors are at most 5 degrees.
+Angular-velocity assumption: 60 FPS, 1 full-frame exposure; pixel-pitch reference: 0.0035 degrees.
+Step-0 attitude estimates by scenario:
+  full_1810, start-nadir 0 deg, azimuth 0 deg: 0.111 deg estimated nadir, mean absolute error 0.111 deg, 5/5 attitude solutions.
+  full_1810, start-nadir 10 deg, azimuth 0 deg: 9.9386 deg estimated nadir, mean absolute error 0.0678 deg, 5/5 attitude solutions.
+  full_1810, start-nadir 20 deg, azimuth 0 deg: 19.9436 deg estimated nadir, mean absolute error 0.0564 deg, 5/5 attitude solutions.
+  full_1810, start-nadir 30 deg, azimuth 0 deg: 29.9232 deg estimated nadir, mean absolute error 0.0768 deg, 5/5 attitude solutions.
+  full_1810, start-nadir 35 deg, azimuth 0 deg: 34.977 deg estimated nadir, mean absolute error 0.0402 deg, 5/5 attitude solutions.
+  full_1810, start-nadir 40 deg, azimuth 0 deg: 39.7696 deg estimated nadir, mean absolute error 1.1048 deg, 5/5 attitude solutions.
+  full_1810, start-nadir 45 deg, azimuth 0 deg: 45.7202 deg estimated nadir, mean absolute error 1.5086 deg, 5/5 attitude solutions.

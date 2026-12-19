@@ -20,6 +20,7 @@ Roll (--rolls): how far the camera is turned about its own axis (N rolls spread 
 --stagger shifts the rolls a little for each azimuth, so that together the azimuths cover many
 different roll directions: with 8 azimuths and 5 rolls (72 degrees apart) azimuth 0 gets rolls
 0, 72, 144, ..., azimuth 45 gets 9, 81, 153, ..., azimuth 90 gets 18, 90, 162, ... and so on.
+--roll-offset adds a fixed number of degrees to every roll (6 = halfway between the rBRIEF bins).
 Source (--source-tiff): the georeferenced RGB mosaic the pictures are rendered from (default:
 TILT_SOURCE_TIFF in config.py). Use one folder per source. The name of the source is written to
 SOURCE.txt in the folder and is stored in every metadata file ("source_geotiff").
@@ -57,13 +58,14 @@ def tag(nadir, az, roll):
     return f"nadir{nadir:g}_az{az:g}_roll{roll:g}"
 
 
-def roll_angles(n_rolls, azimuths, stagger):
-    """Rolls for each azimuth: n_rolls evenly over 360, shifted per azimuth when stagger is on."""
+def roll_angles(n_rolls, azimuths, stagger, roll_offset=0.0):
+    """Rolls for each azimuth: n_rolls evenly over 360, shifted per azimuth when stagger is on.
+    roll_offset is added to every roll."""
     step = 360 / n_rolls
     out = {}
     for j, az in enumerate(azimuths):
-        offset = j * step / len(azimuths) if stagger else 0.0
-        out[az] = [round(offset + i * step, 6) for i in range(n_rolls)]
+        offset = roll_offset + (j * step / len(azimuths) if stagger else 0.0)
+        out[az] = [round((offset + i * step) % 360, 6) for i in range(n_rolls)]
     return out
 
 
@@ -173,6 +175,8 @@ def main():
                     help=f"mosaic GeoTIFF to render from (default {DEFAULT_SOURCE.name} from config.py)")
     ap.add_argument("--stagger", action="store_true",
                     help="shift the rolls for each azimuth so the azimuths together cover more roll directions")
+    ap.add_argument("--roll-offset", type=float, default=0.0,
+                    help="degrees added to every roll, e.g. 6 = halfway between the 12-degree rBRIEF bins (default 0)")
     args = ap.parse_args()
     for a in args.azimuth:
         if not 0 <= a < 360:
@@ -182,7 +186,7 @@ def main():
     source = args.source_tiff.resolve()
     if not args.verify_only and not source.is_file():
         ap.error(f"source mosaic not found: {source}")
-    rolls = roll_angles(args.rolls, args.azimuth, args.stagger)
+    rolls = roll_angles(args.rolls, args.azimuth, args.stagger, args.roll_offset)
     pose_list = poses(args.nadir, args.azimuth, rolls)
 
     print(f"Folder: {args.out}")
