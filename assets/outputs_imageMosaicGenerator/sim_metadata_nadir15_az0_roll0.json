@@ -2,7 +2,7 @@
   "schema_version": 2,
   "pose_tag": "nadir15_az0_roll0",
   "model_type": "static_satellite_camera_wgs84_ellipsoid",
-  "source_geotiff": "C:\\Users\\emila\\Documents\\ORB322\\assets\\outputs_imageMosaicGenerator\\full_nocloud.tif",
+  "source_geotiff": "C:\\Users\\johan\\Desktop\\Projekter\\ORB322\\assets\\outputs_imageMosaicGenerator\\full_nocloud.tif",
   "source_crs": "EPSG:32632",
   "source_transform": [
     34.1,
@@ -18,43 +18,43 @@
     "position_mode": "target",
     "sensor_model": "Sony IMX477",
     "camera_center_ecef_m": [
-      3851776.720835055,
-      673799.8974971742,
-      5701516.544553679
+      3931424.612064108,
+      687732.8808541034,
+      5767347.767522115
     ],
     "camera_forward_ecef": [
-      -0.7465519611184874,
-      -0.1305960005825302,
-      -0.6523839774105341
+      -0.7492639074709844,
+      -0.13107040741002007,
+      -0.6491718919228431
     ],
     "camera_right_ecef": [
-      -0.1723155603115203,
+      -0.17231556031152037,
       0.9850417999630914,
-      0.0
+      -9.71445146547012e-17
     ],
     "camera_up_ecef": [
-      -0.6426254873755534,
-      -0.11241591060575441,
-      0.7578886105609529
+      -0.6394614489051229,
+      -0.1118624182951744,
+      0.7606417387557144
     ],
-    "subpoint_latitude_deg": 55.721585637241354,
+    "subpoint_latitude_deg": 55.47919513450243,
     "subpoint_longitude_deg": 9.922478,
     "target_latitude_deg": 57.049344,
     "target_longitude_deg": 9.922478,
     "target_height_m": 0.0,
-    "target_ground_distance_m": 147844.29614195332,
+    "target_ground_distance_m": 174830.73237947375,
     "requested_off_nadir_deg": 15.0,
-    "actual_off_nadir_deg": 15.000000000000117,
+    "actual_off_nadir_deg": 15.000000000000018,
     "look_azimuth_deg": 0.0,
-    "actual_look_azimuth_deg": 6.605956778118939e-15,
+    "actual_look_azimuth_deg": 0.0,
     "roll_deg": 0.0,
-    "altitude_m": 550000.0,
+    "altitude_m": 650000.0,
     "sensor_width_px": 4056,
     "sensor_height_px": 3040,
     "pixel_pitch_um": 1.55,
     "focal_length_mm": 25.0,
     "focal_length_px": 16129.032258064515,
-    "nadir_gsd_m": 34.1,
+    "nadir_gsd_m": 40.3,
     "principal_x_px": 2027.5,
     "principal_y_px": 1519.5,
     "earth_semi_major_axis_m": 6378137.0,

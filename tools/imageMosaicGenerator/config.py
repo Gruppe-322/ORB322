@@ -55,7 +55,7 @@ CAMERA_SUBPOINT_LONGITUDE = 9.9
 
 # Pointing angles. Azimuth is clockwise from true north at the subpoint:
 # 0=north, 90=east, 180=south, 270=west.
-CAMERA_OFF_NADIR_DEG = 5.0
+CAMERA_OFF_NADIR_DEG = 0
 CAMERA_LOOK_AZIMUTH_DEG = 0.0
 CAMERA_ROLL_DEG = 0.0
 

@@ -2,7 +2,7 @@
   "schema_version": 2,
   "pose_tag": "nadir0_az0_roll0",
   "model_type": "static_satellite_camera_wgs84_ellipsoid",
-  "source_geotiff": "C:\\Users\\emila\\Documents\\ORB322\\assets\\outputs_imageMosaicGenerator\\full_nocloud.tif",
+  "source_geotiff": "C:\\Users\\johan\\Desktop\\Projekter\\ORB322\\assets\\outputs_imageMosaicGenerator\\full_nocloud.tif",
   "source_crs": "EPSG:32632",
   "source_transform": [
     34.1,
@@ -18,24 +18,24 @@
     "position_mode": "target",
     "sensor_model": "Sony IMX477",
     "camera_center_ecef_m": [
-      3666465.87527543,
-      641383.0577391001,
-      5706503.575368672
+      3773621.984188309,
+      660128.1150034892,
+      5874331.437032955
     ],
     "camera_forward_ecef": [
-      -0.5357805445643962,
-      -0.09372528632194557,
-      -0.8391393083214184
+      -0.5357805445643964,
+      -0.09372528632194566,
+      -0.8391393083214181
     ],
     "camera_right_ecef": [
-      -0.1723155603115203,
+      -0.17231556031152032,
       0.9850417999630914,
-      2.7755575615628914e-17
+      0.0
     ],
     "camera_up_ecef": [
-      -0.8265872946887134,
+      -0.8265872946887133,
       -0.1445967600928268,
-      0.5439165572308418
+      0.5439165572308421
     ],
     "subpoint_latitude_deg": 57.049344,
     "subpoint_longitude_deg": 9.922478,
@@ -48,13 +48,13 @@
     "look_azimuth_deg": 0.0,
     "actual_look_azimuth_deg": 3.7019954690768646e-16,
     "roll_deg": 0.0,
-    "altitude_m": 450000.0,
+    "altitude_m": 650000.0,
     "sensor_width_px": 4056,
     "sensor_height_px": 3040,
     "pixel_pitch_um": 1.55,
     "focal_length_mm": 25.0,
     "focal_length_px": 16129.032258064515,
-    "nadir_gsd_m": 27.9,
+    "nadir_gsd_m": 40.3,
     "principal_x_px": 2027.5,
     "principal_y_px": 1519.5,
     "earth_semi_major_axis_m": 6378137.0,

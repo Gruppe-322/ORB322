@@ -1,0 +1,252 @@
+450KM (10 fra nadir)
+Satellit: 57.047918 N, 9.918557 E, 550000 m (fra kommandolinjen)
+Afstande:  <32: 64   <64: 18217   <128: 27268   (af 27268)
+borreholm            125 matches,   35 beholdt, centrum (661, 1764)
+dory                  68 matches,   10 beholdt, centrum (136, 2378)
+hals                 183 matches,   27 beholdt, centrum (2891, 1750)
+Kridt                 73 matches,   25 beholdt, centrum (2190, 1498)
+frederikshavn         42 matches,   12 beholdt, centrum (3288, 54)
+lundoe             ikke fundet (35 matches, 2 efter filtrering)
+testcenter            35 matches,    8 beholdt, centrum (2333, 1532)
+mariager_fjord        18 matches,    7 beholdt, centrum (2451, 2833)
+Rotationsmatrix A (kamera -> ECEF):
+   -0.18125   0.82343  -0.53770
+    0.98337   0.15806  -0.08942
+    0.01136  -0.54496  -0.83838
+Vinkel fra nadir: 0.271 grader
+Keypoints: 27268
+Tid:  indlæs billede           2889.0 ms
+      sløring (Gauss 7x7)       346.9 ms
+      billede ind i DDR         142.2 ms
+      FAST                      353.6 ms
+      oFAST                     889.3 ms
+      rBRIEF + matching         345.7 ms
+      læs + find templates       24.1 ms
+      tegn + gem output.jpg     641.3 ms
+      attitude                    0.3 ms
+Gemt: output.jpg
+475KM (10 fra nadir)
+Satellit: 57.047918 N, 9.918557 E, 550000 m (fra kommandolinjen)
+Afstande:  <32: 157   <64: 19079   <128: 28970   (af 28970)
+borreholm            187 matches,   85 beholdt, centrum (722, 1755)
+dory                  85 matches,   35 beholdt, centrum (166, 2341)
+hals                 194 matches,   52 beholdt, centrum (2807, 1725)
+Kridt                 97 matches,   43 beholdt, centrum (2172, 1495)
+frederikshavn         96 matches,   72 beholdt, centrum (3247, 101)
+lundoe                44 matches,    9 beholdt, centrum (310, 2946)
+testcenter            46 matches,   10 beholdt, centrum (2270, 1532)
+mariager_fjord        25 matches,   18 beholdt, centrum (2466, 2743)
+Rotationsmatrix A (kamera -> ECEF):
+   -0.16255   0.82420  -0.54247
+    0.98664   0.14193  -0.08000
+    0.01106  -0.54822  -0.83626
+Vinkel fra nadir: 0.888 grader
+Keypoints: 28970
+Tid:  indlæs billede           3039.1 ms
+      sløring (Gauss 7x7)       331.9 ms
+      billede ind i DDR         142.2 ms
+      FAST                      364.2 ms
+      oFAST                     944.3 ms
+      rBRIEF + matching         367.3 ms
+      læs + find templates       25.7 ms
+      tegn + gem output.jpg     611.6 ms
+      attitude                    0.4 ms
+Gemt: output.jpg
+
+500KM (10 fra nadir)
+Satellit: 57.047918 N, 9.918557 E, 550000 m (fra kommandolinjen)
+Afstande:  <32: 348   <64: 19655   <128: 30000   (af 30000)
+borreholm            252 matches,  142 beholdt, centrum (795, 1738)
+dory                 133 matches,   91 beholdt, centrum (246, 2281)
+hals                 239 matches,   70 beholdt, centrum (2766, 1727)
+Kridt                113 matches,   63 beholdt, centrum (2159, 1495)
+frederikshavn        139 matches,  110 beholdt, centrum (3180, 175)
+lundoe                58 matches,   17 beholdt, centrum (394, 2905)
+testcenter            45 matches,   12 beholdt, centrum (99, 1451)
+mariager_fjord        58 matches,   45 beholdt, centrum (2413, 2671)
+Rotationsmatrix A (kamera -> ECEF):
+   -0.16794   0.82534  -0.53907
+    0.98577   0.14475  -0.08549
+    0.00748  -0.54576  -0.83791
+Vinkel fra nadir: 0.511 grader
+Keypoints: 30000
+Tid:  indlæs billede           3085.0 ms
+      sløring (Gauss 7x7)       331.6 ms
+      billede ind i DDR         142.4 ms
+      FAST                      437.1 ms
+      oFAST                     977.1 ms
+      rBRIEF + matching         380.5 ms
+      læs + find templates       26.6 ms
+      tegn + gem output.jpg     618.5 ms
+      attitude                    0.4 ms
+Gemt: output.jpg
+
+525KM (10 fra nadir)
+Satellit: 57.047918 N, 9.918557 E, 550000 m (fra kommandolinjen)
+Afstande:  <32: 531   <64: 19520   <128: 30000   (af 30000)
+borreholm            271 matches,  157 beholdt, centrum (858, 1727)
+dory                 157 matches,  121 beholdt, centrum (330, 2246)
+hals                 246 matches,   95 beholdt, centrum (2731, 1710)
+Kridt                140 matches,   83 beholdt, centrum (2141, 1501)
+frederikshavn        171 matches,  139 beholdt, centrum (3128, 236)
+lundoe                82 matches,   38 beholdt, centrum (549, 2929)
+testcenter            82 matches,   49 beholdt, centrum (124, 1475)
+mariager_fjord        71 matches,   60 beholdt, centrum (2395, 2610)
+Rotationsmatrix A (kamera -> ECEF):
+   -0.15864   0.82839  -0.53722
+    0.98733   0.13087  -0.08975
+   -0.00404  -0.54465  -0.83865
+Vinkel fra nadir: 0.241 grader
+Keypoints: 30000
+Tid:  indlæs billede           3036.2 ms
+      sløring (Gauss 7x7)       331.6 ms
+      billede ind i DDR         142.3 ms
+      FAST                      452.0 ms
+      oFAST                     976.2 ms
+      rBRIEF + matching         380.3 ms
+      læs + find templates       26.6 ms
+      tegn + gem output.jpg     610.6 ms
+      attitude                    0.4 ms
+Gemt: output.jpg
+
+550KM (10 fra nadir)
+Satellit: 57.047918 N, 9.918557 E, 550000 m (fra kommandolinjen)
+Afstande:  <32: 622   <64: 19343   <128: 30000   (af 30000)
+borreholm            260 matches,  165 beholdt, centrum (913, 1723)
+dory                 173 matches,  138 beholdt, centrum (408, 2215)
+hals                 273 matches,  100 beholdt, centrum (2712, 1702)
+Kridt                141 matches,   99 beholdt, centrum (2132, 1506)
+frederikshavn        161 matches,  130 beholdt, centrum (3081, 291)
+lundoe                76 matches,   42 beholdt, centrum (625, 2859)
+testcenter            95 matches,   71 beholdt, centrum (209, 1482)
+mariager_fjord        78 matches,   64 beholdt, centrum (2378, 2566)
+Rotationsmatrix A (kamera -> ECEF):
+   -0.16107   0.82919  -0.53526
+    0.98691   0.13103  -0.09400
+   -0.00781  -0.54339  -0.83944
+Vinkel fra nadir: 0.040 grader
+Keypoints: 30000
+Tid:  indlæs billede           3082.9 ms
+      sløring (Gauss 7x7)       332.1 ms
+      billede ind i DDR         142.3 ms
+      FAST                      462.4 ms
+      oFAST                     976.8 ms
+      rBRIEF + matching         380.6 ms
+      læs + find templates       26.9 ms
+      tegn + gem output.jpg     618.4 ms
+      attitude                    0.4 ms
+Gemt: output.jpg
+
+575KM (10 fra nadir)
+Satellit: 57.047918 N, 9.918557 E, 550000 m (fra kommandolinjen)
+Afstande:  <32: 492   <64: 19198   <128: 30000   (af 30000)
+borreholm            252 matches,  152 beholdt, centrum (956, 1709)
+dory                 137 matches,  113 beholdt, centrum (475, 2182)
+hals                 257 matches,   98 beholdt, centrum (2671, 1703)
+Kridt                118 matches,   79 beholdt, centrum (2128, 1504)
+frederikshavn        128 matches,  101 beholdt, centrum (3036, 351)
+lundoe                80 matches,   45 beholdt, centrum (692, 2812)
+testcenter            96 matches,   69 beholdt, centrum (285, 1484)
+mariager_fjord        78 matches,   63 beholdt, centrum (2360, 2514)
+Rotationsmatrix A (kamera -> ECEF):
+   -0.16317   0.82994  -0.53346
+    0.98654   0.13119  -0.09765
+   -0.01106  -0.54221  -0.84017
+Vinkel fra nadir: 0.270 grader
+Keypoints: 30000
+Tid:  indlæs billede           3103.8 ms
+      sløring (Gauss 7x7)       333.0 ms
+      billede ind i DDR         142.3 ms
+      FAST                      471.3 ms
+      oFAST                     976.0 ms
+      rBRIEF + matching         380.8 ms
+      læs + find templates       26.8 ms
+      tegn + gem output.jpg     611.9 ms
+      attitude                    0.5 ms
+Gemt: output.jpg
+
+600KM (10 fra nadir)
+Satellit: 57.047918 N, 9.918557 E, 550000 m (fra kommandolinjen)
+Afstande:  <32: 401   <64: 18918   <128: 30000   (af 30000)
+borreholm            241 matches,  144 beholdt, centrum (1005, 1704)
+dory                 128 matches,   90 beholdt, centrum (544, 2163)
+hals                 243 matches,   83 beholdt, centrum (2647, 1702)
+Kridt                103 matches,   72 beholdt, centrum (2126, 1505)
+frederikshavn        109 matches,   90 beholdt, centrum (2995, 399)
+lundoe                64 matches,   43 beholdt, centrum (749, 2759)
+testcenter            81 matches,   56 beholdt, centrum (358, 1493)
+mariager_fjord        74 matches,   62 beholdt, centrum (2342, 2471)
+Rotationsmatrix A (kamera -> ECEF):
+   -0.16330   0.83096  -0.53183
+    0.98646   0.12910  -0.10118
+   -0.01542  -0.54115  -0.84079
+Vinkel fra nadir: 0.495 grader
+Keypoints: 30000
+Tid:  indlæs billede           3073.6 ms
+      sløring (Gauss 7x7)       331.8 ms
+      billede ind i DDR         142.2 ms
+      FAST                      477.0 ms
+      oFAST                     975.5 ms
+      rBRIEF + matching         380.3 ms
+      læs + find templates       26.5 ms
+      tegn + gem output.jpg     617.0 ms
+      attitude                    0.4 ms
+Gemt: output.jpg
+
+625KM (10 fra nadir)
+Satellit: 57.047918 N, 9.918557 E, 550000 m (fra kommandolinjen)
+Afstande:  <32: 426   <64: 18637   <128: 30000   (af 30000)
+borreholm            212 matches,  119 beholdt, centrum (1049, 1694)
+dory                 132 matches,   92 beholdt, centrum (604, 2133)
+hals                 247 matches,   76 beholdt, centrum (2620, 1682)
+Kridt                104 matches,   71 beholdt, centrum (2122, 1506)
+frederikshavn        123 matches,   91 beholdt, centrum (2957, 444)
+lundoe                58 matches,   35 beholdt, centrum (799, 2707)
+testcenter            84 matches,   63 beholdt, centrum (420, 1487)
+mariager_fjord        60 matches,   48 beholdt, centrum (2333, 2433)
+Rotationsmatrix A (kamera -> ECEF):
+   -0.16561   0.83162  -0.53007
+    0.98603   0.12988  -0.10429
+   -0.01788  -0.53994  -0.84152
+Vinkel fra nadir: 0.704 grader
+Keypoints: 30000
+Tid:  indlæs billede           3060.8 ms
+      sløring (Gauss 7x7)       331.0 ms
+      billede ind i DDR         142.5 ms
+      FAST                      484.9 ms
+      oFAST                     975.3 ms
+      rBRIEF + matching         380.3 ms
+      læs + find templates       26.6 ms
+      tegn + gem output.jpg     612.4 ms
+      attitude                    0.5 ms
+Gemt: output.jpg
+
+650KM (10 fra nadir)
+Satellit: 57.047918 N, 9.918557 E, 550000 m (fra kommandolinjen)
+Afstande:  <32: 426   <64: 18509   <128: 30000   (af 30000)
+borreholm            219 matches,  129 beholdt, centrum (1084, 1687)
+dory                 120 matches,   94 beholdt, centrum (660, 2104)
+hals                 229 matches,   72 beholdt, centrum (2597, 1673)
+Kridt                 81 matches,   51 beholdt, centrum (2119, 1498)
+frederikshavn        108 matches,   81 beholdt, centrum (2921, 483)
+lundoe                64 matches,   32 beholdt, centrum (853, 2664)
+testcenter            78 matches,   55 beholdt, centrum (489, 1488)
+mariager_fjord        50 matches,   40 beholdt, centrum (2321, 2406)
+Rotationsmatrix A (kamera -> ECEF):
+   -0.15785   0.83511  -0.52695
+    0.98711   0.11915  -0.10686
+   -0.02645  -0.53703  -0.84315
+Vinkel fra nadir: 0.938 grader
+Keypoints: 30000
+Tid:  indlæs billede           3071.8 ms
+      sløring (Gauss 7x7)       337.1 ms
+      billede ind i DDR         142.5 ms
+      FAST                      489.6 ms
+      oFAST                     975.0 ms
+      rBRIEF + matching         380.3 ms
+      læs + find templates       27.0 ms
+      tegn + gem output.jpg     642.6 ms
+      attitude                    0.5 ms
+Gemt: output.jpg
+
+
