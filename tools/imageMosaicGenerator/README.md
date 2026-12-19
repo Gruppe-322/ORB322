@@ -12,12 +12,14 @@ Stage 2 renders a static pinhole camera against the WGS84 ellipsoid. The satelli
 
 ## Repository contents
 
-The repository intentionally contains only the four workflow scripts plus configuration and project documentation:
+The repository contains the four main workflow scripts, test-image utilities, configuration and project documentation:
 
 - `config.py` — shared runtime settings.
 - `create_mosaic.py` — full-extent Sentinel-2 mosaic and display PNG.
 - `tilt.py` — static camera projection onto the WGS84 ellipsoid.
 - `crop.py` — optional geographic crop of the camera image.
+- `blur_program.py` — GUI and generator for stationary-scene motion-blur test images.
+- `blur_program.pyw` — Windows double-click launcher for the blur GUI.
 - `requirements.txt` — runtime dependencies.
 - `.gitignore` and `.editorconfig` — repository hygiene.
 
@@ -45,6 +47,44 @@ python crop.py --off-nadir-deg 20 --look-azimuth-deg 90 --roll-deg 5
 ```
 
 `crop.py` must be given the same three angles as the `tilt.py` run it should crop, because they select which Stage-2 files it reads.
+
+## Stationary-scene motion-blur test
+
+Double-click `blur_program.pyw` to open the GUI, or run
+`python tools\imageMosaicGenerator\blur_program.py` from the repository root.
+Choose `full_1810` or `full_spring2025`, add one or more start tilts, and enter
+azimuth, blur angle per increment, increment count and roll-slice count. The
+start tilt and azimuth define the initial pose; each blur increment is an
+angular rotation about that pose's rolled camera-right axis. This keeps the
+blur vertical in the sensor image, while the corresponding ground direction
+changes with roll. Every start-tilt/roll combination produces its own image
+series. With two roll slices, the initial roll values are `0°` and `180°`;
+four use `0°`, `90°`, `180°` and `270°`.
+
+For example, start tilt `10°`, azimuth `90°`, blur increment `0.0035°`, count
+`3` and two roll slices produce separate series for roll `0°` and `180°`:
+
+- `step_00`: the unblurred reference at tilt `10°`.
+- `step_01` to `step_03`: exposures with total camera rotations of `0.0035°`,
+  `0.007°` and `0.0105°` about each series' sensor-vertical motion axis.
+
+Adding another start tilt (for example `20°`) creates the same two roll series
+starting from `20°`. Each start-tilt/roll combination is stored in its own
+subfolder under the timestamped run folder. Its JSON sidecars retain the
+entered start tilt, actual end tilt and azimuth, roll angle, roll-slice index
+and slice count. The entered start tilt remains the attitude reference.
+
+Azimuth is in `[0°,360°)`, where `0°` points north and `90°` east; it describes
+the initial camera pose, since the ground look direction can change during
+sensor-vertical motion. The selected georeferenced TIFF is used directly to
+render an expanded sharp reference through `tilt.py`; the ORB-template image
+is not used. The camera rotates at equal temporal intervals about the rolled
+camera-right axis while satellite position and ground mosaic remain fixed.
+Samples are spaced no more than approximately `0.0035°` apart.
+Transparent/no-data samples are excluded from RGB averaging and recorded in
+output alpha. Each run is saved in a timestamped folder under `test_images`,
+with a PNG and JSON sidecar for each step. The GUI reports coverage and warns
+if the mosaic does not cover all output pixels.
 
 ## Output file naming
 

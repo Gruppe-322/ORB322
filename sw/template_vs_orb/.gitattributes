@@ -1,0 +1,7 @@
+# Preserve the working-tree line endings hashed by the archived benchmark.
+Software/*.py text eol=lf
+Software/orb/main.py text eol=crlf
+Software/templateMatching/main.py text eol=crlf
+template_vs_orb_100/*.csv text eol=crlf
+template_vs_orb_100/*.json text eol=crlf
+template_vs_orb_100/*.md text eol=crlf

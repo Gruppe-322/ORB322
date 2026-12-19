@@ -1,0 +1,12 @@
+iteration,stage,image,milliseconds,count
+1,"load_image","assets/Nordjyland.png",2547.803979,12330240
+1,"prepare_output","assets/Nordjyland.png",75.394066,12330240
+1,"load_image","assets/Egholm.png",29.070607,104976
+1,"detect_keypoints","assets/Nordjyland.png",2403.921689,30000
+1,"compute_descriptors","assets/Nordjyland.png",8270.749701,30000
+1,"detect_keypoints","assets/Egholm.png",41.520112,1435
+1,"compute_descriptors","assets/Egholm.png",95.658766,1435
+1,"match_bf","assets/Egholm.png",6868.871225,30000
+1,"distance_filter","assets/Egholm.png",1.581441,224
+1,"draw_result","assets/Egholm.png",0.494178,224
+2,"total","pipeline",20335.128917,1

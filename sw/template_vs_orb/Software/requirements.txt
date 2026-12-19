@@ -1,0 +1,4 @@
+# Python 3.12 versions tested with the template matching and ORB benchmark.
+numpy==2.5.4
+opencv-python==5.0.0.93
+matplotlib==3.11.2

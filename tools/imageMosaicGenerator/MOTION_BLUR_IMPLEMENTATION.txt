@@ -1,0 +1,173 @@
+Beskrivelse af motion-blur-generatoren
+======================================
+
+Formaal
+-------
+Generatoren laver testbilleder, der simulerer en kameraeksponering, hvor
+scenen og satellittens position er faste, mens kameraet roterer omkring den
+valgte startpose. Bluraksen foelger den rullede sensors vertikale retning,
+saa den synlige blur forbliver lodret i billedet. ORB/FAST/rBRIEF bliver
+ikke koert eller aendret af generatoren.
+
+Kort fortalt: For hver vinkel integreres mange projektioner af det samme
+stationaere mosaikbillede gennem eksponeringsperioden. Resultatet er et
+gennemsnit af de synlige sceneproever, ikke en laegning af tidligere
+blur-billeder oven paa hinanden.
+
+Filer
+-----
+blur_program.py
+    Selve generatoren, GUI'en, kamerageometrien og eksponeringsintegrationen.
+
+blur_program.pyw
+    Windows-launcher, saa GUI'en kan startes ved dobbeltklik uden et
+    konsolvindue.
+
+README.md
+    Brugsvejledning og dokumentation for imageMosaicGenerator-projektet.
+
+tilt.py og config.py
+    Eksisterende kamerarendering og konfiguration, som generatoren genbruger.
+    De er ikke aendret af motion-blur-arbejdet.
+
+
+Hvordan blur-billedet genereres
+-------------------------------
+1. Brugeren vaelger en af de georefererede RGB GeoTIFF-mosaikker
+   `full_1810.tif` eller `full_spring2025.tif`. Generatoren bruger ikke
+   det tidligere tiltede ORB-template-billede eller dets metadata som
+   billedkilde.
+
+2. Brugeren vaelger en eller flere start-tilts (off-nadir), azimuth,
+   blur-vinkel pr. inkrement, antal inkrementer og antal roll-slices.
+   Start-tilt og azimuth definerer startposen. Hvert blur-inkrement roterer
+   kameraet om dets camera-right-akse (sensorens vandrette akse), saa
+   bevaegelsen ses lodret i billedet; det er ikke en simpel oegning af
+   off-nadir med samme antal grader.
+
+3. Hver start-tilt og roll-vinkel genererer sin egen billedserie. N roll-slices
+   fordeles som roll = 360 * indeks / N grader: to slices giver 0 og 180,
+   fire giver 0, 90, 180 og 270 grader. Roll vaelger startorienteringen.
+   Bluraksen drejes med kameraet, saa smear forbliver langs sensorens vertikale
+   retning; den tilsvarende jordretning kan aendres med roll. Satellittens
+   subpunkt, hoejde og mosaik holdes faste. Azimuth 0 grader peger nord,
+   90 grader peger oest og beskriver kameraets startpose.
+
+4. Generatoren beregner, hvor stort et referencebillede der kraeves for at
+   daekke hele synsfeltet gennem alle eksponeringspositioner. Den kalder
+   tilt.render_camera() paa den valgte georefererede mosaik for at rendre
+   denne udvidede, skarpe reference ved den valgte start-tilt, azimuth og roll.
+   Den bruger altsaa ikke et tidligere blur-resultat som input til naeste
+   billede.
+
+5. Hver eksponeringsposition beregnes ved at rotere den oprindelige
+   kamerabasis om dens camera-right-vektor med den aktuelle blur-vinkel.
+   Homografien transformerer referencebilledet til kamerabilledet med OpenCV
+   warpPerspective og lineaer interpolation. Alle eksponeringsproever har
+   samme tidsvaegt. Afstanden mellem proeverne er hoejst ca. 0.0035 grader
+   som standard (omtrent en pixel ved billedets centrum).
+
+6. RGB vaerdier summeres alpha-vaegtet. Gennemsnittet medregner kun proever,
+   hvor mosaikken faktisk daekker pixelpositionen; gennemsigtig no-data
+   bliver ikke til sort RGB, der farver billedet moerkt. Outputtets alpha
+   angiver den andel af eksponeringen, hvor pixelpositionen havde daekning.
+
+7. Foerst gemmes step_00, som er en enkeltproeve ved start-tilt, azimuth og
+   roll uden blur. Derefter gemmes en integration ved hver inkrementgraense.
+   Metadata indeholder den indtastede start-tilt, faktisk slut-tilt og
+   slut-azimuth, blur-rotation, roll-slice-indeks/-antal, antal samples,
+   kilde, kameradata og daekningsandel. Hver start-tilt/roll-kombination
+   ligger i sin egen undermappe under test-run-mappen. GUI'en advarer hvis
+   no-data betyder, at ikke alle outputpixels er helt daekkede.
+
+En vinkel paa 3 grader kraever langt flere samples og stoerre daekning end
+en vinkel paa 0.0035 grader. Bevaegelsen er en vinkelretning, ikke en
+konstant forskydning i pixels over hele billedet; perspektivprojektionen
+goer, at pixelbevaegelsen varierer over billedfladen.
+
+
+Korsel
+------
+Fra repository-roden:
+
+    python tools\imageMosaicGenerator\blur_program.py
+
+Eller dobbeltklik paa:
+
+    tools\imageMosaicGenerator\blur_program.pyw
+
+GUI'en spoerger efter mosaikkilde, en eller flere start-tilts, start-azimuth,
+blur-rotation pr. inkrement (grader), antal inkrementer og antal roll-slices.
+Resultaterne gemmes i en tidsstemplet undermappe under test_images\, med
+separate undermapper for hver start-tilt/roll-kombination.
+
+Mosaikkilderne er defineret oeverst i blur_program.py:
+
+    MOSAICS
+    OUTPUT_ROOT
+
+Begge valgbare TIFF-filer skal findes i
+assets/outputs_imageMosaicGenerator/. De skal vaere georefererede, uint8
+RGB GeoTIFFs med CRS. Generatoren kraever Python-pakkerne i projektets
+requirements.txt, herunder OpenCV, NumPy, Rasterio og PyProj.
+
+
+Begrænsninger og forudsaetninger
+-------------------------------
+- Dette er en syntetisk, uniform tidsintegration af statiske kamerabilleder.
+  Det er ikke en fysisk kameramodel med mekanisk lukker, eksponeringstid,
+  sensor-readout, elektronisk lukker, pixelrespons eller atmosfaeremodel.
+- Satellittens position og jordscenen flytter sig ikke under eksponeringen.
+- Kilde-TIFF'en skal vaere georefereret og kompatibel med den kamera- og
+  mosaic-geometri, tilt.py forventer. Kameraet bygges fra config.py; den
+  valgte mosaik leverer selve billedindholdet.
+- Alle kameraretninger gennem eksponeringen skal vaere under 80 grader off-nadir.
+- Billedernes gennemsnit og alpha daekning skal fortolkes hver for sig;
+  billedvisere kan vise delvist transparent omraade forskelligt.
+- Outputmetadata bruger kameradataene fra config.py for startposen.
+  Faktisk slutvinkel/-azimuth, start-tilt (facit), roll-slice og blur-samples staar i
+  metadatafeltet "motion_blur".
+
+
+Overfoersel til et andet repository
+-----------------------------------
+Koden kan ikke noedvendigvis kopieres alene, fordi den importerer
+build_camera_from_config() og render_camera() fra tilt.py. Den forventer
+desuden config.py, de samme Python-afhaengigheder og en georefereret
+kildemosaik.
+
+For at bruge den med nye billeder skal foelgende tilpasses og verificeres:
+1. Stierne og valgene i MOSAICS samt outputmappen.
+2. Kameraindstillingerne i config.py og billeddimensionerne, hvis det nye
+   projekt bruger en anden sensor.
+3. camera_for_sensor_vertical_offset(): kameraets position, hoejde, optik,
+   sensor, fast jordpunkt og definition af sensorens vertikale rotationsakse.
+4. tilt.render_camera() og pose_homography(): verificer at det nye projekt
+   bruger samme koordinatsystemer, akser, enheder og kameramodel.
+5. Outputfilnavne og sidecar-metadata, saa de passer til testprogrammets
+   forventninger.
+6. Valider geometrien med en 0-graders reference og et lille kendt
+   pixel-skift, foer du bruger blur-billederne til en algoritmetest.
+
+Hvis de nye billeder ikke kommer fra en georefereret mosaik, men allerede
+er almindelige kamerabilleder, kan samme princip bruges uden tilt.py:
+warp det originale billede til mange kendte kameraorienteringer, og
+alpha-vaegtet gennemsnit proeverne. Homografimodellen er dog kun passende
+for en plan scene eller en ren rotation om samme optiske centrum. En scene
+med dybde/parallakse kraever en mere komplet 3D-projektion eller optisk
+flow.
+
+
+Filændringer i ORB322
+---------------------
+Motion-blur-arbejdet aendrede disse filer:
+- tools/imageMosaicGenerator/blur_program.py: generator, GUI og blur-logik.
+- tools/imageMosaicGenerator/blur_program.pyw: Windows-dobbeltklik-launcher.
+- tools/imageMosaicGenerator/README.md: dokumentation for generatoren.
+- sw/rBRIEF/Blur_test.cpp: batch-wrapper til den eksisterende orb_run.
+
+Der blev ikke aendret i tilt.py, config.py eller ORB/FAST/rBRIEF-kodefilerne.
+Blur_test starter orb_run separat for hvert billede; attitude- og matching-
+metoderne koeres derfor uaendrede. Batch-output indeholder per-image
+keypoints/nadir/templates samt gennemsnit grupperet efter start-tilt og roll
+over blur-trin, og efter start-tilt og blur-trin over roll-slices.
